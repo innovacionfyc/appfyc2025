@@ -1,11 +1,11 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed, ref, watch, onBeforeUnmount } from "vue";
 import { Head, Link } from "@inertiajs/vue3";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout.vue";
 import Sidebar from "@/Components/Sidebar/Sidebar.vue";
 import DashboardHeader from "@/Components/Shared/header/DashboardHeader.vue";
 import EliminarDefinitivamenteModal from "@/Components/CredentialFlow/EliminarDefinitivamenteModal.vue";
-import { Plus, Users, LayoutTemplate, CalendarDays, ChevronLeft, ChevronRight, ArrowRight, Trash2, Archive } from "lucide-vue-next";
+import { Plus, Users, LayoutTemplate, CalendarDays, ChevronLeft, ChevronRight, ArrowRight, Trash2, Archive, Search, X, SearchX } from "lucide-vue-next";
 import { router } from "@inertiajs/vue3";
 
 const props = defineProps({
@@ -14,6 +14,7 @@ const props = defineProps({
   estado: { type: String, default: "activa" }, // filtro actual por estado operativo
   estados: { type: Object, default: () => ({ activa: 0, borrador: 0, archivada: 0, prueba: 0 }) }, // conteo por estado
   estado_disponible: { type: Boolean, default: false },
+  filtros: { type: Object, default: () => ({ q: "" }) }, // búsqueda vigente (la misma que está en la URL)
 });
 
 const PESTANAS = [
@@ -22,7 +23,34 @@ const PESTANAS = [
   { clave: "archivada", rotulo: "Archivadas" },
   { clave: "prueba", rotulo: "Pruebas internas" },
 ];
-const filtrar = (clave) => router.get(route("credential-flow.lotes.index"), clave === "activa" ? {} : { estado: clave }, { preserveScroll: true });
+// Parámetros de la URL: el estado (si no es «activa») y la búsqueda (si hay). Así la búsqueda se conserva al cambiar de pestaña o de página y se recupera con la URL.
+const parametros = (estado, q) => ({ ...(estado && estado !== "activa" ? { estado } : {}), ...(q ? { q } : {}) });
+const filtrar = (clave) => router.get(route("credential-flow.lotes.index"), parametros(clave, props.filtros?.q ?? ""), { preserveScroll: true });
+
+// ── Buscador: filtra en el servidor TODAS las bases mientras se escribe (250 ms después de la última tecla), sin Enter ──
+const busqueda = ref(props.filtros?.q ?? "");
+let temporizador = null;
+const buscarAhora = (q) => {
+  clearTimeout(temporizador);
+  router.get(route("credential-flow.lotes.index"), parametros(props.estado, q.trim()), {
+    preserveState: true, preserveScroll: true, replace: true, only: ["lotes", "estados", "filtros"],
+  });
+};
+watch(busqueda, (q) => {
+  if (q.trim() === (props.filtros?.q ?? "")) return; // nada nuevo (por ejemplo, al volver con el botón «Atrás»)
+  clearTimeout(temporizador);
+  temporizador = setTimeout(() => buscarAhora(q), 250);
+});
+// Si la búsqueda cambia desde fuera (Atrás/Adelante del navegador), el campo la refleja.
+watch(() => props.filtros?.q, (q) => {
+  if ((q ?? "") !== busqueda.value.trim()) busqueda.value = q ?? "";
+});
+const limpiarBusqueda = () => {
+  busqueda.value = "";
+  buscarAhora("");
+};
+onBeforeUnmount(() => clearTimeout(temporizador));
+const buscando = computed(() => (props.filtros?.q ?? "") !== "");
 // Cambiar el estado de una base solo la reordena en el listado; pide confirmación y nunca toca participantes ni certificados.
 const cambiarEstado = (l, nuevo) => {
   if (!nuevo || nuevo === l.estado_operativo) return;
@@ -85,7 +113,45 @@ const ir = (url) => url && router.get(url, {}, { preserveScroll: false });
         <Link :href="route('credential-flow.qa.contactos')" class="ml-auto text-[12px] font-bold text-slate-500 hover:text-primary-vinotinto underline-offset-2 hover:underline" data-accion="ver-contactos-qa">Contactos QA</Link>
       </div>
 
-      <div v-if="lotes.data.length === 0" class="mt-8 text-center py-20 space-y-4 bg-white rounded-[2rem] border border-dashed border-slate-200" data-sin-lotes>
+      <!-- Buscador: arriba del listado, antes de las bases -->
+      <div class="mt-6 space-y-2" data-buscador-bases>
+        <div class="relative">
+          <Search class="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+          <input
+            v-model="busqueda"
+            type="search"
+            :maxlength="100"
+            autocomplete="off"
+            placeholder="Buscar por número, nombre, evento, fecha o plantilla…"
+            aria-label="Buscar bases de participantes"
+            class="w-full rounded-2xl border border-slate-200 bg-white pl-11 pr-12 py-3 text-sm font-semibold text-slate-700 placeholder:text-slate-400 focus:border-primary-vinotinto focus:ring-primary-vinotinto/20"
+            data-campo="buscar-bases"
+            @keydown.esc="limpiarBusqueda"
+          />
+          <button v-if="busqueda" type="button" class="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-all" aria-label="Limpiar la búsqueda" data-accion="limpiar-busqueda" @click="limpiarBusqueda">
+            <X class="w-4 h-4" />
+          </button>
+        </div>
+        <p v-if="buscando" class="text-[12px] font-bold text-slate-500" role="status" aria-live="polite" data-resultados-busqueda>
+          {{ lotes.total }} {{ lotes.total === 1 ? "base coincide" : "bases coinciden" }} con «{{ filtros.q }}»<span v-if="estado_disponible"> en {{ PESTANAS.find((p) => p.clave === estado)?.rotulo.toLowerCase() }}</span>.
+          <span v-if="estado_disponible && lotes.total === 0 && Object.values(estados).some((n) => n > 0)">Hay coincidencias en otras pestañas (el número junto a cada una).</span>
+        </p>
+      </div>
+
+      <div v-if="lotes.data.length === 0 && buscando" class="mt-6 text-center py-16 space-y-4 bg-white rounded-[2rem] border border-dashed border-slate-200" data-sin-resultados>
+        <div class="w-16 h-16 bg-slate-100 rounded-3xl flex items-center justify-center mx-auto">
+          <SearchX class="w-8 h-8 text-slate-400" />
+        </div>
+        <p class="text-slate-600 font-bold text-lg px-4 break-words">Ninguna base coincide con «{{ filtros.q }}»</p>
+        <p class="text-slate-400 text-sm max-w-md mx-auto px-4">Prueba con otra palabra, el número de la base (por ejemplo #20) o revisa las otras pestañas.</p>
+        <div class="pt-2 flex justify-center">
+          <button type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-primary-vinotinto text-white text-sm font-bold hover:opacity-90 transition-all" data-accion="limpiar-busqueda-vacia" @click="limpiarBusqueda">
+            <X class="w-4 h-4" /> Limpiar la búsqueda
+          </button>
+        </div>
+      </div>
+
+      <div v-else-if="lotes.data.length === 0" class="mt-8 text-center py-20 space-y-4 bg-white rounded-[2rem] border border-dashed border-slate-200" data-sin-lotes>
         <div class="w-20 h-20 bg-slate-100 rounded-3xl flex items-center justify-center mx-auto">
           <Users class="w-9 h-9 text-slate-400" />
         </div>
