@@ -42,6 +42,19 @@ final class GeneradorZip
     }
 
     /**
+     * ZIP de UNA corrección del editor de certificados: solo las versiones nuevas que creó esa operación en esta base y que SIGUEN vigentes (si después se
+     * reemplazó alguna, no entra la versión vieja). Mismas garantías que `paraLote`.
+     *
+     * @throws EmisionException
+     */
+    public function paraOperacion(Lote $lote, string $operacion): BinaryFileResponse
+    {
+        $emisiones = Emision::where('lote_id', $lote->id)->where('operacion', $operacion)->where('estado', Emision::EMITIDA)->orderBy('id')->get();
+
+        return $this->armar(self::entradasDe($emisiones), 'certificados-corregidos-lote-'.$lote->id.'.zip', 'Esta corrección ya no tiene certificados vigentes que descargar.');
+    }
+
+    /**
      * ZIP de un EVENTO: las emisiones VIGENTES de todas sus bases. Por defecto SOLO las de participantes reales (se excluyen los participantes de control QA,
      * estén en una base mixta o en una base solo de QA); las revocadas nunca entran. Solo contiene certificados NUEVOS (Credential Flow), no los históricos.
      * Mismas garantías que `paraLote` (nombres planos y saneados, PDF verificado, límite de tamaño, temporal borrado).

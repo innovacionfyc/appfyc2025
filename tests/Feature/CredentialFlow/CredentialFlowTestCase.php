@@ -51,6 +51,8 @@ abstract class CredentialFlowTestCase extends TestCase
         'database/migrations/2026_11_04_100000_add_archivo_to_cf_plantillas.php',
         // Doble modalidad administrable desde el panel (como en producción tras desplegar): la tabla existe y está vacía salvo que la prueba autorice algo.
         'database/migrations/2026_11_10_100000_cf_eventos_doble_modalidad_table.php',
+        // Editor de certificados (como en producción tras desplegar): la columna existe y está vacía; sin datos propios todo se comporta como antes.
+        'database/migrations/2026_12_02_100000_add_datos_propios_to_cf_participantes_table.php',
     ];
 
     protected function setUp(): void

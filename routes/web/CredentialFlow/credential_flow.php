@@ -5,6 +5,7 @@ use App\Http\Controllers\CredentialFlow\BuscadorDocumentoController;
 use App\Http\Controllers\CredentialFlow\CasoEspecialController;
 use App\Http\Controllers\CredentialFlow\ConciliacionAccionController;
 use App\Http\Controllers\CredentialFlow\ConciliacionController;
+use App\Http\Controllers\CredentialFlow\CorreccionCertificadoController;
 use App\Http\Controllers\CredentialFlow\CredentialFlowController;
 use App\Http\Controllers\CredentialFlow\DobleModalidadEventoController;
 use App\Http\Controllers\CredentialFlow\EliminacionDefinitivaController;
@@ -102,6 +103,17 @@ Route::middleware(['auth', 'rol:super-admin,admin'])->prefix('admin/credential-f
     Route::get('/emisiones/{emision}/descargar', [EmisionController::class, 'descargar'])->middleware('throttle:60,1')->name('emisiones.descargar');
     Route::post('/emisiones/{emision}/revocar', [EmisionController::class, 'revocar'])->middleware('throttle:30,1')->name('emisiones.revocar');
     Route::post('/emisiones/{emision}/reemitir', [EmisionController::class, 'reemitir'])->middleware('throttle:30,1')->name('emisiones.reemitir');
+
+    // Editor de certificados emitidos: corregir el de una persona o varios seleccionados, con antes/después, vista previa, historial y descarga. Un
+    // certificado: admin y super-admin; varios a la vez o el documento de identidad: solo super-admin (lo exige el servicio, EditorCertificados).
+    Route::get('/correcciones', [CorreccionCertificadoController::class, 'index'])->middleware('throttle:60,1,cf-correcciones-buscar')->name('correcciones.index');
+    Route::get('/lotes/{lote}/correcciones', [CorreccionCertificadoController::class, 'editor'])->name('lotes.correcciones');
+    Route::post('/lotes/{lote}/correcciones/plan', [CorreccionCertificadoController::class, 'plan'])->middleware('throttle:60,1,cf-correcciones-plan')->name('lotes.correcciones.plan');
+    Route::post('/lotes/{lote}/correcciones/propuesto', [CorreccionCertificadoController::class, 'propuesto'])->middleware('throttle:30,1,cf-correcciones-pdf')->name('lotes.correcciones.propuesto');
+    Route::get('/lotes/{lote}/correcciones/anterior/{emision}', [CorreccionCertificadoController::class, 'anterior'])->middleware('throttle:60,1,cf-correcciones-anterior')->name('lotes.correcciones.anterior');
+    Route::post('/lotes/{lote}/correcciones/aplicar', [CorreccionCertificadoController::class, 'aplicar'])->middleware('throttle:10,1,cf-correcciones-aplicar')->name('lotes.correcciones.aplicar');
+    Route::get('/lotes/{lote}/correcciones/{operacion}/zip', [CorreccionCertificadoController::class, 'zip'])->middleware('throttle:10,1,cf-correcciones-zip')->name('lotes.correcciones.zip');
+    Route::get('/emisiones/{emision}/versiones', [CorreccionCertificadoController::class, 'historial'])->name('emisiones.versiones');
 
     // Eventos de certificación: asociar bases (presencial/virtual…) a un evento, separar las de control (QA) y descargar los certificados vigentes del evento
     Route::get('/eventos', [EventoCertificacionController::class, 'index'])->name('eventos.index');

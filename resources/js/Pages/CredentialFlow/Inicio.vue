@@ -4,7 +4,7 @@ import { Head, Link } from "@inertiajs/vue3";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout.vue";
 import Sidebar from "@/Components/Sidebar/Sidebar.vue";
 import DashboardHeader from "@/Components/Shared/header/DashboardHeader.vue";
-import { LayoutTemplate, Users, Sparkles, History, Archive, Mail, ClipboardList, ArrowRight, ScanSearch } from "lucide-vue-next";
+import { LayoutTemplate, Users, Sparkles, History, Archive, Mail, ClipboardList, ArrowRight, ScanSearch, FilePenLine } from "lucide-vue-next";
 
 const props = defineProps({
   // Solo con el interruptor del buscador encendido y para super-admin.
@@ -45,6 +45,14 @@ const PASOS = [
     accion: "Elegir una base",
     icono: History,
     acento: "text-primary-gris bg-primary-gris/10",
+  },
+  {
+    titulo: "Corregir certificados",
+    descripcion: "Corrige un certificado ya emitido (fecha, nombre, intensidad, modalidad, ciudad…): ves el antes y el después, y el corregido reemplaza al anterior.",
+    ruta: "credential-flow.correcciones.index",
+    accion: "Buscar certificado",
+    icono: FilePenLine,
+    acento: "text-rose-700 bg-rose-50",
   },
   {
     titulo: "Histórico",
