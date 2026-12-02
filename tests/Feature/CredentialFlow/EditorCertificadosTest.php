@@ -578,6 +578,43 @@ class EditorCertificadosTest extends EmisionesTestCase
             ->assertInertia(fn ($p) => $p->component('CredentialFlow/Correcciones/Index')->where('resultados.0.id', $e->id)->where('permisos.masiva', true));
     }
 
+    // ── Convivencia con «Corregir toda la base» (PR #78) ──────────────────────
+
+    public function test_convive_con_corregir_toda_la_base_sin_que_una_deshaga_a_la_otra(): void
+    {
+        $lote = $this->baseEmitida(2);
+        [$e1, $e2] = $this->oficiales($lote)->all();
+        [$r] = $this->corregir($lote, [$e1->id], $this->fecha());
+        $r->assertOk();
+        $propia = Emision::findOrFail($r->json('nuevas.0.id'));
+
+        // Después se corrige la fecha de TODA la base con «Editar base» + «Corregir toda la base».
+        $c = $lote->datos_comunes;
+        $this->actingAs($this->superAdmin())->from(route('credential-flow.lotes.show', $lote))->put(route('credential-flow.lotes.update', $lote), [
+            'nombre' => $lote->nombre, 'evento' => $c['evento'], 'fecha' => '1 de diciembre de 2026', 'intensidad_horaria' => $c['intensidad_horaria'],
+            'modalidad' => $c['modalidad'], 'ciudad' => $c['ciudad'],
+        ])->assertSessionHasNoErrors();
+        $plan = $this->actingAs($this->superAdmin())->getJson(route('credential-flow.lotes.correccion', $lote))->assertOk()->json('plan');
+
+        // La persona con fecha propia NO entra: solo la otra (y los 8 QA, que usan la fecha de la base).
+        $this->assertSame(1, $plan['grupos']['oficiales']['a_reemitir']);
+        $this->assertSame(8, $plan['grupos']['qa']['a_reemitir']);
+        $this->actingAs($this->superAdmin())->postJson(route('credential-flow.lotes.correccion.reemitir', $lote), [
+            'huella' => $plan['huella'], 'motivo' => 'Corrección de la fecha de toda la base (prueba)', 'confirmo' => true,
+        ])->assertOk()->assertJsonPath('estado', 'COMPLETO');
+
+        $this->assertTrue($propia->fresh()->vigente());
+        $this->assertSame(self::FECHA, $propia->fresh()->datos_snapshot['fecha']);
+        $otra = Emision::where('participante_id', $e2->participante_id)->where('estado', Emision::EMITIDA)->firstOrFail();
+        $this->assertSame('1 de diciembre de 2026', $otra->datos_snapshot['fecha']);
+
+        // Y el editor sigue funcionando sobre lo que dejó la corrección de la base: volver a la fecha de la base sale con la nueva.
+        [$r2] = $this->corregir($lote->fresh(), [$propia->id], ['fecha' => ['restaurar' => true]]);
+        $r2->assertOk()->assertJsonPath('estado', 'COMPLETO');
+        $this->assertSame('1 de diciembre de 2026', Emision::findOrFail($r2->json('nuevas.0.id'))->datos_snapshot['fecha']);
+        $this->assertSame(1, Emision::where('participante_id', $e1->participante_id)->where('estado', Emision::EMITIDA)->count());
+    }
+
     // ── ZIP ───────────────────────────────────────────────────────────────────
 
     private function contarZip(TestResponse $r): int
