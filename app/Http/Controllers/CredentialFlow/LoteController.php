@@ -12,6 +12,7 @@ use App\Models\CredentialFlow\Participante;
 use App\Models\CredentialFlow\Plantilla;
 use App\Models\Movimiento;
 use App\Services\CredentialFlow\EliminacionDefinitivaService;
+use App\Support\CredentialFlow\Busqueda\BuscadorBases;
 use App\Support\CredentialFlow\Emisiones\CorreccionBase;
 use App\Support\CredentialFlow\Emisiones\EmisorLote;
 use App\Support\CredentialFlow\Emisiones\FlujoDeBase;
@@ -48,14 +49,21 @@ class LoteController extends Controller
         // Filtro por estado operativo (Activas | Borradores | Archivadas | Pruebas internas). Sin el filtro se ven las «activas», que es donde están todas las bases existentes.
         $hayEstado = Schema::hasColumn('cf_lotes', 'estado_operativo');
         $estado = in_array($request->query('estado'), Lote::ESTADOS_OPERATIVOS, true) ? (string) $request->query('estado') : Lote::ACTIVA;
-        $conteo = $hayEstado ? Lote::query()->selectRaw('estado_operativo, count(*) as total')->groupBy('estado_operativo')->pluck('total', 'estado_operativo') : collect();
+        // Buscador: filtra en el servidor TODAS las bases (no solo la página visible); el listado conserva su estado, su orden y su paginación.
+        $busqueda = BuscadorBases::limpiar($request->query('q'));
+        $coinciden = $busqueda === '' ? null : app(BuscadorBases::class)->ids($busqueda);
+        // Con búsqueda, cada pestaña cuenta solo sus coincidencias (así se ve si la base buscada está en otra pestaña).
+        $conteo = $hayEstado ? Lote::query()->when($coinciden !== null, fn ($q) => $q->whereIn('id', $coinciden))
+            ->selectRaw('estado_operativo, count(*) as total')->groupBy('estado_operativo')->pluck('total', 'estado_operativo') : collect();
 
         $lotes = Lote::query()
             ->when($hayEstado, fn ($q) => $q->where('estado_operativo', $estado))
+            ->when($coinciden !== null, fn ($q) => $q->whereIn('id', $coinciden))
             ->with('plantilla:id,nombre')
             // «Participantes» = los REALES; los contactos de control (QA) van aparte.
             ->withCount(['participantes as participantes_count' => fn ($q) => $q->where('es_control_qa', false), 'participantes as qa_count' => fn ($q) => $q->where('es_control_qa', true)])
             ->latest()
+            ->orderByDesc('id') // desempate estable: dos bases creadas en el mismo segundo no se repiten ni se pierden entre páginas
             ->paginate(self::POR_PAGINA_LOTES)
             ->through(fn (Lote $l) => [
                 'id' => $l->id,
@@ -99,6 +107,7 @@ class LoteController extends Controller
             'estado' => $estado,
             'estados' => collect(Lote::ESTADOS_OPERATIVOS)->mapWithKeys(fn (string $e) => [$e => (int) ($conteo[$e] ?? 0)])->all(),
             'estado_disponible' => $hayEstado,
+            'filtros' => ['q' => $busqueda],
         ]);
     }
 
