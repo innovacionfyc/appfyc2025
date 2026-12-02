@@ -122,6 +122,10 @@ final readonly class SnapshotCredencial
         if (($modalidad = DatosDeParticipante::modalidadPropia($participante)) !== null) {
             $persona['modalidad'] = $modalidad;
         }
+        // Igual con los datos propios (fecha, evento o ciudad corregidos solo para esta persona): sin ellos, la huella es la de siempre.
+        if (($propios = DatosDeParticipante::datosPropios($participante)) !== []) {
+            $persona['datos_propios'] = $propios;
+        }
 
         return self::hashCanonico([
             'participante' => $persona,

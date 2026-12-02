@@ -91,6 +91,30 @@ final class ValidadorDatosComunes
         return ['datos' => $datos, 'errores' => $errores];
     }
 
+    /**
+     * Valida UN dato con las mismas reglas de la base (largo del catálogo, caracteres de control y cobertura de la fuente) y lo devuelve normalizado.
+     * Lo usa el editor de certificados para los datos propios de una persona. `valor` es null si hay error o si quedó vacío.
+     *
+     * @return array{valor:?string, error:?string}
+     */
+    public static function validarCampo(string $campo, mixed $bruto): array
+    {
+        $catalogo = CamposDinamicos::todos();
+        $etiqueta = $catalogo[$campo]['etiqueta'] ?? $campo;
+        if (! isset($catalogo[$campo]) || ! is_string($bruto) || ! Texto::utf8Valido($bruto)) {
+            return ['valor' => null, 'error' => "{$etiqueta} debe ser texto."];
+        }
+        $texto = self::limpiarOpcional($campo, $bruto, (bool) $catalogo[$campo]['multilinea']);
+        if ($texto === '') {
+            return ['valor' => null, 'error' => "{$etiqueta} no puede quedar vacío."];
+        }
+        if (($mensaje = self::problema($campo, $texto, $catalogo)) !== null) {
+            return ['valor' => null, 'error' => $mensaje];
+        }
+
+        return ['valor' => $catalogo[$campo]['formato'] === CamposDinamicos::FORMATO_MAYUSCULAS ? Texto::mayusculas($texto) : $texto, 'error' => null];
+    }
+
     /** Textos largos: cada línea se limpia por separado y se descartan las vacías; el resto: una sola línea. */
     private static function limpiarOpcional(string $campo, string $bruto, bool $multilinea): string
     {

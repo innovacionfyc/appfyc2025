@@ -16,7 +16,7 @@ import { useConfirmationModal } from "@/Composables/useConfirmationModal";
 import { useDescargaPdf } from "@/Composables/CredentialFlow/useDescargaPdf";
 import { useEmisiones } from "@/Composables/CredentialFlow/useEmisiones";
 import {
-  ArrowLeft, Search, UserPlus, SquarePen, Trash2, FileDown, Loader2, CircleAlert, ChevronLeft, ChevronRight, LayoutTemplate, FileSpreadsheet, CalendarDays, BadgeCheck, RefreshCw, Ban, Archive, CircleCheck, FlaskConical, Mail,
+  ArrowLeft, Search, UserPlus, SquarePen, Trash2, FileDown, Loader2, CircleAlert, ChevronLeft, ChevronRight, LayoutTemplate, FileSpreadsheet, CalendarDays, BadgeCheck, RefreshCw, Ban, Archive, CircleCheck, FlaskConical, Mail, FilePenLine,
 } from "lucide-vue-next";
 
 const props = defineProps({
@@ -487,6 +487,9 @@ const confirmarMotivo = async (motivo) => {
             <button type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-100 text-[13px] font-bold text-slate-600 hover:bg-slate-200 transition-all" data-accion="editar-lote" @click="modalLote = true">
               <SquarePen class="w-4 h-4" /> Editar base
             </button>
+            <Link v-if="resumen.vigentes > 0 || resumen.qa?.vigentes > 0" :href="route('credential-flow.lotes.correcciones', lote.id)" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-primary-vinotinto/10 text-[13px] font-bold text-primary-vinotinto hover:bg-primary-vinotinto/20 transition-all" data-accion="corregir-certificados">
+              <FilePenLine class="w-4 h-4" /> Corregir certificados
+            </Link>
             <button v-if="puedeCorregirBase && (resumen.vigentes > 0 || resumen.qa?.vigentes > 0)" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-primary-vinotinto/10 text-[13px] font-bold text-primary-vinotinto hover:bg-primary-vinotinto/15 transition-all" data-accion="corregir-base" @click="modalCorregir = true">
               <RefreshCw class="w-4 h-4" /> Corregir toda la base
             </button>
@@ -566,7 +569,7 @@ const confirmarMotivo = async (motivo) => {
       </section>
 
       <p class="mt-4 px-1 text-[12px] font-semibold text-slate-500" data-resumen-emision>
-        {{ resumen.vigentes }} {{ plural(resumen.vigentes, "vigente", "vigentes") }} · {{ resumen.pendientes }} sin emitir · {{ resumen.revocados }} {{ plural(resumen.revocados, "revocado", "revocados") }}. Los certificados ya emitidos no cambian si luego editas al participante, la base o la plantilla. Para corregir uno: «Editar datos» y luego «Reemitir certificado». {{ puedeCorregirBase ? "Para un dato de toda la base: «Editar base» y luego «Corregir toda la base»." : "Para un dato de toda la base: «Editar base» y luego reemite cada certificado, o pide a un super-administrador «Corregir toda la base»." }}
+        {{ resumen.vigentes }} {{ plural(resumen.vigentes, "vigente", "vigentes") }} · {{ resumen.pendientes }} sin emitir · {{ resumen.revocados }} {{ plural(resumen.revocados, "revocado", "revocados") }}. Los certificados ya emitidos no cambian si luego editas al participante, la base o la plantilla. Para corregir uno ya emitido (fecha, nombre, intensidad, modalidad, ciudad…), usa «Corregir certificado»: verás el antes y el después y el corregido reemplazará al anterior. {{ puedeCorregirBase ? "Para un dato de toda la base: «Editar base» y luego «Corregir toda la base»." : "Para un dato de toda la base: «Editar base» y luego reemite cada certificado, o pide a un super-administrador «Corregir toda la base»." }}
       </p>
 
       <!-- Tabla -->
@@ -640,6 +643,9 @@ const confirmarMotivo = async (motivo) => {
                       <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full whitespace-nowrap bg-primary-vinotinto/10 text-[12px] font-bold text-primary-vinotinto hover:bg-primary-vinotinto/20 transition-all disabled:opacity-50" :disabled="enCurso !== null" :aria-label="`Reemitir el certificado de ${p.nombre_completo}`" data-accion="reemitir" @click="abrirMotivo('reemitir', p)">
                         <RefreshCw class="w-3.5 h-3.5" /> Reemitir certificado
                       </button>
+                      <Link :href="route('credential-flow.lotes.correcciones', { lote: lote.id, emision: [p.emision.id] })" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full whitespace-nowrap bg-primary-vinotinto text-[12px] font-bold text-white hover:opacity-90 transition-all" :aria-label="`Corregir el certificado de ${p.nombre_completo}`" data-accion="corregir-certificado">
+                        <FilePenLine class="w-3.5 h-3.5" /> Corregir certificado
+                      </Link>
                       <button type="button" class="p-2 rounded-xl text-rose-400 hover:text-rose-600 hover:bg-rose-50 transition-all disabled:opacity-50" :disabled="enCurso !== null" title="Revocar" :aria-label="`Revocar el certificado de ${p.nombre_completo}`" data-accion="revocar" @click="abrirMotivo('revocar', p)">
                         <Ban class="w-4 h-4" />
                       </button>

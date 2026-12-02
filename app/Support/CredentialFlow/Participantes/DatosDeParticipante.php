@@ -33,6 +33,10 @@ final class DatosDeParticipante
                 $datos[$campo] = $comunes[$campo];
             }
         }
+        // Datos propios de la persona (fecha, evento o ciudad corregidos SOLO para su certificado con el editor de certificados): reemplazan a los de la base.
+        foreach (self::datosPropios($participante) as $campo => $valor) {
+            $datos[$campo] = $valor;
+        }
         // La modalidad de la persona (un mismo Excel puede traer presenciales y virtuales) reemplaza a la de la base, igual que la intensidad individual.
         if (($modalidad = self::modalidadPropia($participante)) !== null) {
             $datos['modalidad'] = $modalidad;
@@ -49,6 +53,31 @@ final class DatosDeParticipante
         }
 
         return DatosCredencial::fromArray($datos);
+    }
+
+    /** Campos de la base que una persona puede tener propios (`cf_participantes.datos_propios`). */
+    public const PROPIOS = ['evento', 'fecha', 'ciudad'];
+
+    /**
+     * Datos propios VÁLIDOS de la persona (solo las claves permitidas y con texto); vacío si usa los de la base. Así una persona sin datos propios produce
+     * exactamente el mismo certificado y la misma huella que antes.
+     *
+     * @return array<string,string>
+     */
+    public static function datosPropios(Participante $participante): array
+    {
+        $propios = $participante->datos_propios ?? null;
+        if (! is_array($propios)) {
+            return [];
+        }
+        $validos = [];
+        foreach (self::PROPIOS as $campo) {
+            if (is_string($propios[$campo] ?? null) && trim($propios[$campo]) !== '') {
+                $validos[$campo] = $propios[$campo];
+            }
+        }
+
+        return $validos;
     }
 
     /** Modalidad propia de la persona, o null si usa la de la base. */

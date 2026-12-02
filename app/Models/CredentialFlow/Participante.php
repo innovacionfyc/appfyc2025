@@ -55,12 +55,14 @@ class Participante extends Model
         'elegibilidad_motivo',
         'correo_actualizado_at',
         'tipo_documento_confirmado',
+        'datos_propios',
     ];
 
     protected $casts = [
         'es_control_qa' => 'boolean',
         'correo_actualizado_at' => 'datetime',
         'tipo_documento_confirmado' => 'boolean',
+        'datos_propios' => 'array',
     ];
 
     public function emisiones(): HasMany
