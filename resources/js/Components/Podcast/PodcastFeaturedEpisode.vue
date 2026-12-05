@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import PodcastLikeButton from "@/Components/Podcast/PodcastLikeButton.vue";
+import PodcastBarraReproduccion from "@/Components/Podcast/PodcastBarraReproduccion.vue";
 
 const props = defineProps({
   episodio: { type: Object, required: true },
@@ -55,91 +56,86 @@ const fecha = computed(() =>
   <article
     class="group relative h-full flex flex-col bg-white rounded-[2rem] md:rounded-[2.5rem] border border-slate-200/60 shadow-xl shadow-slate-200/40 overflow-hidden"
   >
-    <!-- Portada 16:9: miniatura con Play real; al pulsarlo, el reproductor ocupa esta misma área. -->
-    <div class="relative aspect-video bg-podcast-oscuro overflow-hidden">
-      <iframe
-        v-if="reproduciendo && srcReproductor"
-        :src="srcReproductor"
-        :title="`Reproductor: ${episodio.titulo}`"
-        class="absolute inset-0 w-full h-full"
-        frameborder="0"
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-        referrerpolicy="strict-origin-when-cross-origin"
-        allowfullscreen
-      ></iframe>
+    <!-- Portada 16:9 limpia: Play, "Destacado" y duración van en la franja de abajo. -->
+    <div class="p-2 sm:p-3 pb-0 sm:pb-0">
+      <div class="relative aspect-video rounded-xl md:rounded-2xl bg-podcast-oscuro overflow-hidden">
+        <iframe
+          v-if="reproduciendo && srcReproductor"
+          :src="srcReproductor"
+          :title="`Reproductor: ${episodio.titulo}`"
+          class="absolute inset-0 w-full h-full"
+          frameborder="0"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allowfullscreen
+        ></iframe>
 
-      <template v-else>
-        <img
-          v-if="episodio.miniatura && !imagenRota"
-          :src="episodio.miniatura"
-          :alt="episodio.titulo"
-          class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
-          @error="imagenRota = true"
-        />
         <template v-else>
-          <div
-            class="absolute inset-0 bg-gradient-to-br from-podcast-oscuro via-[#34424a] to-slate-900"
-          ></div>
-          <div
-            class="absolute inset-0 opacity-[0.08]"
-            style="background-image: radial-gradient(circle at 1px 1px, white 1px, transparent 0); background-size: 28px 28px"
-          ></div>
-          <span
+          <img
+            v-if="episodio.miniatura && !imagenRota"
+            :src="episodio.miniatura"
+            :alt="episodio.titulo"
+            class="absolute inset-0 w-full h-full object-cover"
+            @error="imagenRota = true"
+          />
+          <template v-else>
+            <div
+              class="absolute inset-0 bg-gradient-to-br from-podcast-oscuro via-[#34424a] to-slate-900"
+            ></div>
+            <div
+              class="absolute inset-0 opacity-[0.08]"
+              style="background-image: radial-gradient(circle at 1px 1px, white 1px, transparent 0); background-size: 28px 28px"
+            ></div>
+            <span
+              aria-hidden="true"
+              class="absolute -bottom-10 -right-4 text-[12rem] lg:text-[18rem] leading-none font-black text-white/[0.06] select-none"
+              >{{ numeroFormateado }}</span
+            >
+          </template>
+
+          <!--
+            Toda la imagen sigue reproduciendo al tocarla, sin dibujar nada encima. Para teclado y
+            lectores de pantalla el control es el botón "Reproducir" de la franja.
+          -->
+          <button
+            v-if="episodio.embed_url"
+            type="button"
+            tabindex="-1"
             aria-hidden="true"
-            class="absolute -bottom-10 -right-4 text-[12rem] lg:text-[18rem] leading-none font-black text-white/[0.06] select-none"
-            >{{ numeroFormateado }}</span
+            class="absolute inset-0 w-full h-full cursor-pointer rounded-xl md:rounded-2xl hover:ring-4 hover:ring-inset hover:ring-podcast-acento/70 transition-shadow"
+            @click="reproducir"
+          ></button>
+
+          <div
+            v-else
+            class="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center bg-black/30"
           >
+            <span class="material-symbols-rounded text-4xl text-white/70" aria-hidden="true">videocam_off</span>
+            <p class="text-white font-bold text-sm sm:text-base">Video no disponible por ahora</p>
+            <a
+              :href="canalUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 border border-white/25 text-white text-xs font-bold hover:bg-white/20 transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-white/30"
+            >
+              <span class="material-symbols-rounded text-base" aria-hidden="true">smart_display</span>
+              Ir al canal
+            </a>
+          </div>
         </template>
+      </div>
 
-        <!-- Con video válido: botón Play (no anidado en ningún enlace). Sin video: estado seguro con salida al canal. -->
-        <button
-          v-if="episodio.embed_url"
-          type="button"
-          :aria-label="`Reproducir episodio ${numeroFormateado}: ${episodio.titulo}`"
-          class="group/play absolute inset-0 flex items-center justify-center w-full h-full bg-black/5 hover:bg-black/15 transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-podcast-acento/60"
-          @click="reproducir"
-        >
-          <span
-            class="w-20 h-20 rounded-full bg-podcast-acento text-podcast-oscuro flex items-center justify-center shadow-2xl shadow-black/30 ring-8 ring-white/10 transition-transform duration-500 group-hover/play:scale-110"
-          >
-            <span class="material-symbols-rounded text-5xl translate-x-[2px]">play_arrow</span>
-          </span>
-        </button>
-
-        <div
-          v-else
-          class="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center bg-black/30"
-        >
-          <span class="material-symbols-rounded text-4xl text-white/70" aria-hidden="true">videocam_off</span>
-          <p class="text-white font-bold text-sm sm:text-base">Video no disponible por ahora</p>
-          <a
-            :href="canalUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 border border-white/25 text-white text-xs font-bold hover:bg-white/20 transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-white/30"
-          >
-            <span class="material-symbols-rounded text-base" aria-hidden="true">smart_display</span>
-            Ir al canal
-          </a>
-        </div>
-
-        <span
-          class="absolute top-4 left-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/40 backdrop-blur-md border border-white/10 text-white text-[10px] font-black uppercase tracking-widest pointer-events-none"
-        >
-          <span class="w-1.5 h-1.5 rounded-full bg-podcast-acento"></span>
-          Destacado
-        </span>
-
-        <span
-          v-if="episodio.duracion && episodio.embed_url"
-          class="absolute bottom-4 right-4 px-2.5 py-1 rounded-lg bg-black/50 backdrop-blur-md text-white text-xs font-bold tabular-nums pointer-events-none"
-        >
-          {{ episodio.duracion }}
-        </span>
-      </template>
+      <PodcastBarraReproduccion
+        destacado
+        :puede-reproducir="Boolean(episodio.embed_url)"
+        :reproduciendo="reproduciendo"
+        :duracion="episodio.duracion"
+        :etiqueta="`Reproducir episodio ${numeroFormateado}: ${episodio.titulo}`"
+        @reproducir="reproducir"
+      />
     </div>
 
-    <div class="flex flex-col flex-1 p-7 sm:p-8 lg:p-10">
+    <div class="flex flex-col flex-1 p-6 pt-5 sm:p-8 sm:pt-6 lg:p-10 lg:pt-7">
       <div class="lg:grid lg:grid-cols-12 lg:gap-10">
         <div class="lg:col-span-8">
           <p class="text-[11px] font-black uppercase tracking-widest text-slate-400 mb-3">
@@ -173,7 +169,7 @@ const fecha = computed(() =>
         </div>
 
         <div
-          class="lg:col-span-4 flex flex-row lg:flex-col items-center lg:items-stretch justify-between lg:justify-end gap-5 mt-6 lg:mt-0 lg:border-l lg:border-slate-100 lg:pl-8"
+          class="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col sm:items-center lg:items-stretch justify-between lg:justify-end gap-5 mt-6 lg:mt-0 lg:border-l lg:border-slate-100 lg:pl-8"
         >
           <div class="flex items-center gap-3 min-w-0">
             <span
@@ -185,10 +181,10 @@ const fecha = computed(() =>
               <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">
                 Invitado
               </p>
-              <p class="text-sm font-bold text-slate-900 leading-tight truncate">
+              <p class="text-sm font-bold text-slate-900 leading-tight">
                 {{ episodio.invitado }}
               </p>
-              <p v-if="episodio.cargo" class="text-xs text-slate-500 truncate">
+              <p v-if="episodio.cargo" class="text-xs text-slate-500 leading-snug mt-0.5">
                 {{ episodio.cargo }}
               </p>
             </div>

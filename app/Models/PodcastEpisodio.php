@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Traits\ConHistorialDeSlugs;
 use App\Traits\HasAuditFields;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PodcastEpisodio extends Model
 {
-    use HasAuditFields, SoftDeletes;
+    use ConHistorialDeSlugs, HasAuditFields, SoftDeletes;
 
     protected $table = 'podcast_episodios';
 

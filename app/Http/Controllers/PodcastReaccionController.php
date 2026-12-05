@@ -20,7 +20,7 @@ class PodcastReaccionController extends Controller
 {
     public function store(Request $request, string $slug): JsonResponse
     {
-        $episodio = PodcastElegibilidad::episodioPorSlug($slug);
+        $episodio = PodcastElegibilidad::episodioPorSlugVigenteOAnterior($slug);
         abort_unless($episodio, 404);
 
         $validado = $request->validate([

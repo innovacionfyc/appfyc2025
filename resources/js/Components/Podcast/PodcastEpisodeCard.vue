@@ -24,57 +24,59 @@ const fecha = computed(() =>
   <article
     class="group relative h-full flex flex-col bg-white rounded-[2rem] border border-slate-200/60 overflow-hidden shadow-sm hover:shadow-xl hover:shadow-slate-300/40 hover:-translate-y-1.5 transition-all duration-500"
   >
-    <!-- Miniatura 16:9. Cuando exista video_id se reemplaza por la miniatura de YouTube. -->
-    <div class="relative aspect-video overflow-hidden bg-podcast-oscuro">
-      <img
-        v-if="episodio.miniatura && !imagenRota"
-        :src="episodio.miniatura"
-        :alt="episodio.titulo"
-        loading="lazy"
-        class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-        @error="imagenRota = true"
-      />
-      <template v-else>
-        <div
-          class="absolute inset-0 bg-gradient-to-br from-podcast-oscuro via-podcast-oscuro to-slate-900"
-        ></div>
-        <div
-          class="absolute inset-0 opacity-[0.08]"
-          style="background-image: radial-gradient(circle at 1px 1px, white 1px, transparent 0); background-size: 24px 24px"
-        ></div>
-        <span
-          aria-hidden="true"
-          class="absolute -bottom-6 -right-2 text-[7rem] leading-none font-black text-white/[0.07] select-none"
-          >{{ numeroFormateado }}</span
-        >
-      </template>
-
-      <!-- Con video: círculo de Play (decorativo; la card entera enlaza al detalle). Sin video: aviso. -->
-      <div class="absolute inset-0 flex items-center justify-center">
-        <span
-          v-if="episodio.embed_url"
-          class="w-14 h-14 rounded-full bg-podcast-acento text-podcast-oscuro flex items-center justify-center shadow-lg shadow-black/20 transition-transform duration-500 group-hover:scale-110"
-        >
-          <span class="material-symbols-rounded text-3xl translate-x-[1px]">play_arrow</span>
-        </span>
-        <span
-          v-else
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/40 backdrop-blur-md border border-white/10 text-white text-[10px] font-black uppercase tracking-widest"
-        >
-          <span class="material-symbols-rounded text-sm" aria-hidden="true">videocam_off</span>
-          Video próximamente
-        </span>
+    <!-- Miniatura 16:9 limpia: nada se dibuja encima. Play y duración van en la franja de abajo. -->
+    <div class="p-2 pb-0">
+      <div class="relative aspect-video rounded-xl overflow-hidden bg-podcast-oscuro">
+        <img
+          v-if="episodio.miniatura && !imagenRota"
+          :src="episodio.miniatura"
+          :alt="episodio.titulo"
+          loading="lazy"
+          class="absolute inset-0 w-full h-full object-cover"
+          @error="imagenRota = true"
+        />
+        <template v-else>
+          <div
+            class="absolute inset-0 bg-gradient-to-br from-podcast-oscuro via-podcast-oscuro to-slate-900"
+          ></div>
+          <div
+            class="absolute inset-0 opacity-[0.08]"
+            style="background-image: radial-gradient(circle at 1px 1px, white 1px, transparent 0); background-size: 24px 24px"
+          ></div>
+          <span
+            aria-hidden="true"
+            class="absolute -bottom-6 -right-2 text-[7rem] leading-none font-black text-white/[0.07] select-none"
+            >{{ numeroFormateado }}</span
+          >
+        </template>
       </div>
+    </div>
+
+    <!-- Franja: Play decorativo (la card entera enlaza al detalle) y duración. Sin video: aviso. -->
+    <div class="flex items-center justify-between gap-3 px-6 lg:px-7 pt-3">
+      <span v-if="episodio.embed_url" class="inline-flex items-center gap-2.5 text-xs font-black text-podcast-oscuro">
+        <span
+          class="w-9 h-9 rounded-full bg-podcast-acento flex items-center justify-center transition-transform duration-500 group-hover:scale-110"
+        >
+          <span class="material-symbols-rounded text-2xl translate-x-[1px]" aria-hidden="true">play_arrow</span>
+        </span>
+        Ver episodio
+      </span>
+      <span v-else class="inline-flex items-center gap-2 h-9 text-xs font-bold text-slate-500">
+        <span class="material-symbols-rounded text-lg" aria-hidden="true">videocam_off</span>
+        Video próximamente
+      </span>
 
       <span
         v-if="episodio.duracion && episodio.embed_url"
-        class="absolute bottom-3 right-3 px-2 py-1 rounded-lg bg-black/50 backdrop-blur-md text-white text-[11px] font-bold tabular-nums"
+        class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-slate-100 text-slate-700 text-xs font-bold tabular-nums"
       >
+        <span class="material-symbols-rounded text-base" aria-hidden="true">schedule</span>
         {{ episodio.duracion }}
       </span>
     </div>
 
-    <div class="flex flex-col flex-1 p-6 lg:p-7">
+    <div class="flex flex-col flex-1 px-6 pb-6 pt-4 lg:px-7 lg:pb-7">
       <p class="text-[11px] font-black uppercase tracking-widest text-slate-400 mb-3">
         Episodio {{ numeroFormateado }}
         <span class="mx-1.5 text-slate-300">·</span>

@@ -8,6 +8,7 @@ use App\Models\Movimiento;
 use App\Models\PodcastComentario;
 use App\Models\PodcastEpisodio;
 use App\Models\PodcastTemporada;
+use App\Models\SlugHistorial;
 use App\Support\EstadoResolver;
 use App\Support\YouTubeUrl;
 use Illuminate\Http\JsonResponse;
@@ -131,34 +132,44 @@ class PodcastEpisodioController extends Controller
             $validated['youtube_video_id'] = YouTubeUrl::extraerId($validated['youtube_url']);
             $validated['destacado'] = $request->boolean('destacado');
 
-            // Regenerar slug solo si cambió temporada, número o título
-            $cambioIdentidad = (int) $validated['temporada_id'] !== (int) $episodio->temporada_id
-                || (int) $validated['numero'] !== (int) $episodio->numero
-                || Str::slug($validated['titulo']) !== Str::slug($episodio->titulo);
-
-            if ($cambioIdentidad) {
-                $validated['slug'] = $this->generarSlug($temporada->numero, $validated['numero'], $validated['titulo'], $episodio->id);
-            }
-
             // Orden seguro: guardar nuevos -> actualizar BD -> borrar anteriores
             $archivosNuevos = $this->guardarArchivos($request);
-            $archivosAnteriores = [];
             foreach (['invitado_foto', 'imagen_miniatura'] as $campo) {
                 if (isset($archivosNuevos[$campo])) {
-                    $archivosAnteriores[] = $episodio->{$campo};
                     $validated[$campo] = $archivosNuevos[$campo];
                 } else {
                     unset($validated[$campo]);
                 }
             }
 
-            DB::transaction(function () use ($episodio, $validated) {
-                if ($validated['destacado']) {
-                    $this->desmarcarDestacados($episodio->id);
+            $archivosAnteriores = [];
+
+            // Se reintenta si dos ediciones simultáneas se bloquean entre sí.
+            $episodio = DB::transaction(function () use ($episodio, $validated, $temporada, $archivosNuevos, &$archivosAnteriores) {
+                // Se relee con candado: la dirección se decide sobre lo que hay guardado ahora,
+                // no sobre lo que había cuando llegó la petición.
+                $actual = PodcastEpisodio::whereKey($episodio->id)->lockForUpdate()->firstOrFail();
+
+                // Regenerar slug solo si cambió temporada, número o título. Sin la tabla de
+                // historial se conserva la dirección: cambiarla rompería los enlaces compartidos.
+                $cambioIdentidad = (int) $validated['temporada_id'] !== (int) $actual->temporada_id
+                    || (int) $validated['numero'] !== (int) $actual->numero
+                    || Str::slug($validated['titulo']) !== Str::slug($actual->titulo);
+
+                if ($cambioIdentidad && SlugHistorial::disponible()) {
+                    $validated['slug'] = $this->generarSlug($temporada->numero, $validated['numero'], $validated['titulo'], $actual->id);
                 }
 
-                $episodio->update($validated);
-            });
+                $archivosAnteriores = array_map(fn ($campo) => $actual->{$campo}, array_keys($archivosNuevos));
+
+                if ($validated['destacado']) {
+                    $this->desmarcarDestacados($actual->id);
+                }
+
+                $actual->update($validated);
+
+                return $actual;
+            }, 3);
 
             $this->borrarArchivos(array_filter($archivosAnteriores));
 
@@ -353,7 +364,8 @@ class PodcastEpisodioController extends Controller
             ->get(['id', 'tipo_estado']);
     }
 
-    // Slug legible y estable: t{temporada}-e{numero:02}-{titulo}; sufijo numérico si colisiona (incluye papelera).
+    // Slug legible: t{temporada}-e{numero:02}-{titulo}; sufijo numérico si colisiona (incluye papelera y
+    // direcciones antiguas de otros episodios). Al cambiar, la anterior queda en el historial y redirige.
     private function generarSlug(int $numeroTemporada, int $numeroEpisodio, string $titulo, ?int $excludeId = null): string
     {
         $base = sprintf('t%d-e%02d-%s', $numeroTemporada, $numeroEpisodio, Str::limit(Str::slug($titulo), 150, ''));
@@ -374,7 +386,8 @@ class PodcastEpisodioController extends Controller
         return PodcastEpisodio::withTrashed()
             ->where('slug', $slug)
             ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
-            ->exists();
+            ->exists()
+            || PodcastEpisodio::slugReservado($slug, $excludeId);
     }
 
     private function codigo(PodcastEpisodio $e): string

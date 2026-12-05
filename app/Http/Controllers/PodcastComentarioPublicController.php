@@ -24,7 +24,7 @@ class PodcastComentarioPublicController extends Controller
 
     public function index(Request $request, string $slug): JsonResponse
     {
-        $episodio = PodcastElegibilidad::episodioPorSlug($slug);
+        $episodio = PodcastElegibilidad::episodioPorSlugVigenteOAnterior($slug);
         abort_unless($episodio, 404);
 
         $pagina = (int) $request->query('pagina', 1);
@@ -34,7 +34,7 @@ class PodcastComentarioPublicController extends Controller
 
     public function store(Request $request, string $slug): JsonResponse
     {
-        $episodio = PodcastElegibilidad::episodioPorSlug($slug);
+        $episodio = PodcastElegibilidad::episodioPorSlugVigenteOAnterior($slug);
         abort_unless($episodio, 404);
 
         $validado = $request->validate($this->reglas(), $this->mensajes());

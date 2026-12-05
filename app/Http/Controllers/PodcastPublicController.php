@@ -11,6 +11,7 @@ use App\Support\PodcastElegibilidad;
 use App\Support\PodcastVisitante;
 use App\Support\YouTubeUrl;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -64,13 +65,15 @@ class PodcastPublicController extends Controller
         ])->withViewData('seo', $this->seoListado());
     }
 
-    public function show(Request $request, string $slug): Response
+    public function show(Request $request, string $slug): Response|RedirectResponse
     {
         // Mismas reglas que el listado: episodio activo, no eliminado, de una temporada elegible.
         // Cualquier otro caso (inexistente, borrador, eliminado, temporada no elegible) es 404.
         $episodio = PodcastElegibilidad::episodioPorSlug($slug);
 
-        abort_unless($episodio, 404);
+        if (! $episodio) {
+            return $this->redirigirDireccionAnterior($request, $slug);
+        }
 
         // Relacionados: primero los de la misma temporada, luego el resto, siempre del más reciente al más antiguo.
         $relacionados = $this->episodiosElegibles($this->temporadasElegibles())
@@ -94,6 +97,26 @@ class PodcastPublicController extends Controller
             'listadoUrl' => route('podcast.index'),
             'canalUrl' => self::CANAL_YOUTUBE,
         ])->withViewData('seo', $this->seoEpisodio($episodio));
+    }
+
+    /**
+     * Dirección que el episodio tuvo antes de cambiar título, número o temporada: redirección
+     * permanente a la vigente. No se almacena para que, si el título vuelve a uno anterior,
+     * ningún navegador quede dando vueltas entre dos redirecciones guardadas.
+     */
+    private function redirigirDireccionAnterior(Request $request, string $slug): RedirectResponse
+    {
+        $episodio = PodcastElegibilidad::episodioPorSlugAnterior($slug);
+
+        abort_unless($episodio, 404);
+
+        $destino = route('podcast.show', $episodio->slug);
+
+        if ($consulta = $request->getQueryString()) {
+            $destino .= '?'.$consulta;
+        }
+
+        return redirect()->to($destino, 301)->header('Cache-Control', 'private, no-store');
     }
 
     /**
