@@ -28,7 +28,7 @@ const trozos = computed(() => partirResaltado(p.value?.nombre_excel ?? "", princ
 
 function elegir(valor) {
   if (valor === "crear") a.decidirEvento({ decision: "crear", evento_id: null, nombre: nombreNuevo.value, confirmar_distinto: d.value.confirmar_distinto === true });
-  else a.decidirEvento({ decision: "asociar", evento_id: Number(valor.split(":")[1]), nombre: null, confirmar_distinto: false });
+  else a.decidirEvento({ decision: "asociar", evento_id: Number(valor.split(":")[1]), nombre: null, confirmar_distinto: false, confirmar_homonimo: false });
 }
 </script>
 

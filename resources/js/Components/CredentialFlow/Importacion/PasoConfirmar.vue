@@ -42,6 +42,8 @@ const evento = computed(() => {
 
   return { ok: false, texto: "Todavía no decidiste a qué evento pertenece." };
 });
+// Mismo nombre que otro evento ya registrado (otra fecha, o edición independiente confirmada): se dice aquí, a la vista, que se crea uno NUEVO.
+const avisoHomonimo = computed(() => (a.validacion.value?.avisos ?? []).find((x) => x.codigo === "evento_homonimo_otra_fecha" || x.codigo === "evento_homonimo_misma_fecha")?.mensaje ?? null);
 const plantilla = computed(() => a.props.plantillas.find((p) => p.id === a.plantillaId.value) ?? null);
 const qa = a.props.qa;
 const sinResolver = computed(() => bloqueos.value.length);
@@ -96,7 +98,8 @@ const irAFiltro = async (filtro) => {
       <ul class="space-y-2" data-resumen-confirmar>
         <li class="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3" data-resumen="evento">
           <component :is="evento.ok ? CircleCheck : CircleAlert" class="w-5 h-5 shrink-0 mt-0.5" :class="evento.ok ? 'text-emerald-600' : 'text-amber-600'" aria-hidden="true" />
-          <span class="text-sm"><strong class="text-slate-800">Evento.</strong> <span class="font-semibold text-slate-600 break-words">{{ evento.texto }}</span></span>
+          <span class="text-sm"><strong class="text-slate-800">Evento.</strong> <span class="font-semibold text-slate-600 break-words">{{ evento.texto }}</span>
+            <span v-if="avisoHomonimo" class="mt-1 block font-semibold text-amber-800 break-words" data-aviso-homonimo>{{ avisoHomonimo }}</span></span>
         </li>
         <li class="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3" data-resumen="participantes">
           <CircleCheck class="w-5 h-5 shrink-0 mt-0.5 text-emerald-600" aria-hidden="true" />

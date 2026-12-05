@@ -7,6 +7,7 @@ use App\Models\CredentialFlow\EventoCertificacion;
 use App\Models\CredentialFlow\Lote;
 use App\Models\CredentialFlow\Participante;
 use App\Models\Movimiento;
+use App\Support\CredentialFlow\Generacion\RedaccionFecha;
 use App\Support\CredentialFlow\Portal\NombreConservador;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -117,16 +118,18 @@ final class ServicioEventos
     /**
      * Crea el evento ANTES de importar sus participantes (o devuelve el que ya existe con el mismo nombre y año: nunca duplica por modalidad ni por volver a importar).
      * Ante cualquier duda (sin año, varios candidatos, meses distintos u homónimo histórico) exige elegir o confirmar `$confirmarNuevo`, igual que al asociar una base.
+     * Con `$siempreNuevo` (el administrador ya decidió explícitamente «crear evento nuevo» y se validó antes) NUNCA devuelve uno existente: un homónimo no se reutiliza
+     * en silencio, porque eso dejaría a los participantes en otra edición del evento.
      *
      * @return array{evento:EventoCertificacion,creado:bool}
      *
      * @throws AsociacionAmbiguaException
      */
-    public function crearEvento(string $nombre, string $fecha, bool $confirmarNuevo = false): array
+    public function crearEvento(string $nombre, string $fecha, bool $confirmarNuevo = false, bool $siempreNuevo = false): array
     {
-        return DB::transaction(function () use ($nombre, $fecha, $confirmarNuevo) {
+        return DB::transaction(function () use ($nombre, $fecha, $confirmarNuevo, $siempreNuevo) {
             $e = $this->evaluarDatos($nombre, $fecha);
-            if ($e['accion'] === self::UNIR) {
+            if ($e['accion'] === self::UNIR && ! $siempreNuevo) {
                 return ['evento' => $e['evento'], 'creado' => false];
             }
             if ($e['accion'] === self::AMBIGUA && ! $confirmarNuevo) {
@@ -270,6 +273,22 @@ final class ServicioEventos
     public static function anioDe(string $fecha): ?int
     {
         return preg_match('/\b(19[9]\d|20\d{2}|2100)\b/', $fecha, $m) === 1 ? (int) $m[1] : null;
+    }
+
+    /**
+     * ¿Los dos textos nombran, CON CERTEZA, días distintos (ninguna sesión en común)? Solo cuando ambas fechas se leen completas (día, mes y año; ver
+     * RedaccionFecha::sesiones). Ante la duda (sin fecha, formato no reconocido, rangos, días compartidos) responde «no»: quien llama debe pedir confirmación.
+     */
+    public static function fechasDistintas(?string $a, ?string $b): bool
+    {
+        $sa = RedaccionFecha::sesiones(trim((string) $a));
+        $sb = RedaccionFecha::sesiones(trim((string) $b));
+        if ($sa === null || $sb === null || $sa === [] || $sb === []) {
+            return false;
+        }
+        $dias = fn (array $sesiones) => array_map(fn (array $d) => implode('-', $d), $sesiones);
+
+        return array_intersect($dias($sa), $dias($sb)) === [];
     }
 
     /** @return list<string> meses (en minúscula, «setiembre» = «septiembre») que menciona un texto de fecha */

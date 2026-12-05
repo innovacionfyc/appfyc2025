@@ -326,7 +326,10 @@ export function crearAsistente(props) {
   // «Ese evento ya existe»: el servidor devuelve los eventos encontrados. Se recuerdan (id → nombre y fecha) para seguir mostrando su nombre después de
   // elegir uno, cuando el bloqueo ya desapareció.
   const eventosConocidos = ref({});
-  const eventosYaExistentes = computed(() => (validacion.value?.bloqueos ?? []).find((b) => b.codigo === "evento_ya_existe")?.eventos ?? []);
+  const bloqueoEventoYaExiste = computed(() => (validacion.value?.bloqueos ?? []).find((b) => b.codigo === "evento_ya_existe") ?? null);
+  const eventosYaExistentes = computed(() => bloqueoEventoYaExiste.value?.eventos ?? []);
+  // Mismo nombre y misma fecha (o una que no se puede comparar): el servidor permite crear OTRA edición solo con una confirmación aparte y explícita.
+  const permiteEdicionIndependiente = computed(() => bloqueoEventoYaExiste.value?.permite_edicion_independiente === true);
   watch(eventosYaExistentes, (lista) => {
     if (!lista.length) return;
     const copia = { ...eventosConocidos.value };
@@ -403,9 +406,18 @@ export function crearAsistente(props) {
 
   /** «Usar esta capacitación»: asocia el borrador al evento ya registrado y guarda. El Excel y todo lo revisado se conservan (es una corrección más). */
   async function usarEvento(e) {
-    decidirEvento({ decision: "asociar", evento_id: e.id, nombre: null, confirmar_distinto: false });
+    decidirEvento({ decision: "asociar", evento_id: e.id, nombre: null, confirmar_distinto: false, confirmar_homonimo: false });
     if (!(await guardar())) return false;
     hecho.value = `Usarás la capacitación «${e.nombre}». Conservamos tu Excel y todo lo que ya revisaste.`;
+
+    return true;
+  }
+
+  /** «Es una edición independiente»: se creará una capacitación NUEVA con el mismo nombre; la existente no se toca ni recibe a estas personas. */
+  async function confirmarEdicionIndependiente() {
+    decidirEvento({ decision: "crear", evento_id: null, confirmar_homonimo: true });
+    if (!(await guardar())) return false;
+    hecho.value = "Se creará una capacitación NUEVA con el mismo nombre al crear la base. La que ya existe no se modifica.";
 
     return true;
   }
@@ -913,7 +925,7 @@ export function crearAsistente(props) {
     etapaSugerida, irARecomendado, iniciarRevisionMasiva, verPersonas, irADato, personasDesactualizadas, principal, origen, volverAlOrigen,
     seleccion, seleccionadas, esSeleccionable, historial, masiva, puedeAplicarMasiva, razonAplicarMasiva, resumenSeleccion,
     alternarSeleccion, seleccionar, quitarSeleccion, limpiarSeleccion, abrirMasiva, cancelarMasiva, elegirValorMasivo, revisarMasiva, aplicarMasiva, deshacerMasiva,
-    editarFila, restaurarFila, editarDato, confirmarDato, decidirEvento, usarEvento, eventosYaExistentes, nombreEvento, elegirPlantilla, marcarConfirmacion,
+    editarFila, restaurarFila, editarDato, confirmarDato, decidirEvento, usarEvento, confirmarEdicionIndependiente, eventosYaExistentes, permiteEdicionIndependiente, nombreEvento, elegirPlantilla, marcarConfirmacion,
     analizar, abrir, guardar, recargar, confirmar, descartar, nuevoArchivo, irA,
   };
   provide(claveEstado, store);
