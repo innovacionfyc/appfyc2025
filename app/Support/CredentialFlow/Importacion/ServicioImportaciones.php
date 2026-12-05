@@ -320,17 +320,30 @@ final class ServicioImportaciones
                 $bloquear('evento_sin_nombre', 'Escribe el nombre del evento nuevo.');
             } else {
                 // Se compara el nombre que el administrador quiere CREAR (no necesariamente el del Excel).
-                $paraCrear = $this->proponedor->proponer((string) $nombreEvento, $comunes['fecha']['valor']);
+                $fechaNueva = (string) ($comunes['fecha']['valor'] ?? '');
+                $paraCrear = $this->proponedor->proponer((string) $nombreEvento, $fechaNueva);
                 $exactos = collect($paraCrear['candidatos'])->filter(fn ($c) => $c['coincidencia'] === 'exacta')->values();
-                if ($exactos->isNotEmpty()) {
+                // Mismo nombre y OTRA fecha (con certeza) = otra edición: se puede crear (con la confirmación de «evento distinto» de siempre). Misma fecha, o
+                // una que no se puede comparar = posible duplicado: hay que usar el evento existente o confirmar aparte que es una edición independiente.
+                $mismaFecha = fn (array $c) => ! ServicioEventos::fechasDistintas($fechaNueva, $c['fecha'] ?? null);
+                $posiblesDuplicados = $exactos->filter($mismaFecha)->values();
+                $homonimoConfirmado = ($decision['confirmar_homonimo'] ?? false) === true;
+                if ($posiblesDuplicados->isNotEmpty() && ! $homonimoConfirmado) {
                     // Se devuelven los eventos encontrados (todos, si hay varios) para que el administrador elija cuál usar sin perder su progreso.
-                    $bloquear('evento_ya_existe', 'Ya existe un evento con ese nombre: asocia la base a él en lugar de crear otro.', [
-                        'eventos' => $exactos->map(fn ($c) => ['id' => $c['id'], 'nombre' => $c['nombre'], 'fecha' => $c['fecha'], 'anio' => $c['anio']])->all(),
+                    $bloquear('evento_ya_existe', 'Ya existe un evento con ese nombre y la misma fecha (o una fecha que no se puede comparar): usa ese evento, o confirma que esta es una edición independiente.', [
+                        'eventos' => $exactos->map(fn ($c) => ['id' => $c['id'], 'nombre' => $c['nombre'], 'fecha' => $c['fecha'], 'anio' => $c['anio'], 'misma_fecha' => $mismaFecha($c)])->all(),
+                        'permite_edicion_independiente' => true,
                     ]);
                 } elseif ($paraCrear['candidatos'] !== [] && ($decision['confirmar_distinto'] ?? false) !== true) {
                     $bloquear('evento_similar_sin_confirmar', 'Hay eventos parecidos: confirma que este es un evento distinto o asócialo a uno existente.');
                 } elseif ($paraCrear['homonimo_historico'] && ($decision['confirmar_distinto'] ?? false) !== true) {
                     $bloquear('evento_similar_sin_confirmar', 'Existe un evento histórico con el mismo nombre y año: confirma que este es un evento nuevo y distinto.');
+                }
+                if ($exactos->isNotEmpty() && ($posiblesDuplicados->isEmpty() || $homonimoConfirmado)) {
+                    $fechas = $exactos->map(fn ($c) => trim((string) ($c['fecha'] ?? '')) !== '' ? $c['fecha'] : 'sin fecha registrada')->implode('; ');
+                    $avisos[] = $posiblesDuplicados->isEmpty()
+                        ? ['codigo' => 'evento_homonimo_otra_fecha', 'mensaje' => "Ya existe un evento con este mismo nombre ({$fechas}). Como la fecha es distinta, se creará un evento NUEVO para esta capacitación: las personas no se agregan al anterior."]
+                        : ['codigo' => 'evento_homonimo_misma_fecha', 'mensaje' => "Confirmaste que es una edición independiente de un evento con el mismo nombre ({$fechas}): se creará un evento NUEVO y el anterior no se modifica."];
                 }
             }
         }
@@ -623,7 +636,8 @@ final class ServicioImportaciones
                 $evento = $plan['evento'];
                 if ($plan['decision']['decision'] === 'crear') {
                     try {
-                        $evento = $this->eventos->crearEvento((string) $plan['nombre_evento'], (string) ($plan['comunes']['fecha'] ?? ''), true)['evento'];
+                        // Decisión explícita «crear evento nuevo» (ya validada): SIEMPRE un evento nuevo, nunca uno homónimo reutilizado en silencio.
+                        $evento = $this->eventos->crearEvento((string) $plan['nombre_evento'], (string) ($plan['comunes']['fecha'] ?? ''), true, true)['evento'];
                     } catch (AsociacionAmbiguaException $e) {
                         throw new ImportacionException(ImportacionException::NO_LISTO, 'No se pudo crear el evento: '.implode(' ', $e->motivos ?? []), 422);
                     }

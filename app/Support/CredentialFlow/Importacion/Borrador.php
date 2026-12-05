@@ -171,8 +171,9 @@ final class Borrador
             throw self::invalida('La decisión del evento debe ser un objeto.', 'evento');
         }
         $base = is_array($actual) ? $actual : ['decision' => null, 'evento_id' => null, 'nombre' => null, 'confirmar_distinto' => false];
+        $antes = $base;
         foreach (array_keys($nuevo) as $k) {
-            if (! in_array($k, ['decision', 'evento_id', 'nombre', 'confirmar_distinto'], true)) {
+            if (! in_array($k, ['decision', 'evento_id', 'nombre', 'confirmar_distinto', 'confirmar_homonimo'], true)) {
                 throw self::invalida("«{$k}» no es parte de la decisión del evento.", 'evento');
             }
         }
@@ -196,6 +197,16 @@ final class Borrador
                 throw self::invalida('La confirmación de evento distinto debe ser verdadero o falso.', 'evento.confirmar_distinto');
             }
             $base['confirmar_distinto'] = $nuevo['confirmar_distinto'];
+        }
+        // «Es una edición independiente» de un evento con el MISMO nombre y la misma fecha (o una fecha que no se puede comparar). Vale solo para lo que se
+        // confirmó: si después cambia el nombre o la decisión, se pierde y hay que volver a confirmarla.
+        if (array_key_exists('confirmar_homonimo', $nuevo)) {
+            if (! is_bool($nuevo['confirmar_homonimo'])) {
+                throw self::invalida('La confirmación de edición independiente debe ser verdadero o falso.', 'evento.confirmar_homonimo');
+            }
+            $base['confirmar_homonimo'] = $nuevo['confirmar_homonimo'];
+        } elseif (($base['confirmar_homonimo'] ?? false) === true && (($base['decision'] ?? null) !== ($antes['decision'] ?? null) || ($base['nombre'] ?? null) !== ($antes['nombre'] ?? null))) {
+            $base['confirmar_homonimo'] = false;
         }
 
         return $base;

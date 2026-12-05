@@ -917,4 +917,121 @@ class ImportacionInteligenteTest extends EmisionesTestCase
         $this->assertSame($otro->id, $lote->evento_id, 'la base queda en el evento elegido');
         $this->assertSame($eventos, EventoCertificacion::count(), 'no se crea ningún evento');
     }
+
+    // ── Mismo nombre, otra edición: un evento homónimo de OTRA fecha no obliga a usar el anterior ─────────────────────────────────────────────────────
+
+    private const JORNADA = 'Jornada de actualización en control social y participación ciudadana';
+
+    /** Un evento nativo ya registrado con el nombre de la jornada y la fecha indicada. */
+    private function jornadaExistente(?string $fecha): EventoCertificacion
+    {
+        return EventoCertificacion::create([
+            'nombre' => self::JORNADA, 'nombre_normalizado' => NombreConservador::normalizar(self::JORNADA), 'anio' => 2026,
+            'fecha_texto' => $fecha, 'estado' => EventoCertificacion::ESTADO_ACTIVO, 'origen' => EventoCertificacion::ORIGEN_CREDENTIAL_FLOW,
+        ]);
+    }
+
+    /** @return array<string,mixed> */
+    private function foto(EventoCertificacion $e): array
+    {
+        return $e->fresh()->getAttributes();
+    }
+
+    public function test_mismo_nombre_y_otra_fecha_permite_crear_un_evento_nuevo_sin_usar_el_anterior(): void
+    {
+        // Caso real (borrador #82): «Jornada…» ya existe el 20 de noviembre de 2026; la capacitación nueva tiene el mismo nombre, el mismo año y el mismo mes,
+        // pero OTRO día (18 de noviembre). Antes se bloqueaba con «Ese evento ya existe» y, sin el bloqueo, se habría reutilizado en silencio el anterior.
+        $anterior = $this->jornadaExistente('20 de noviembre de 2026');
+        $antes = $this->foto($anterior);
+        [$id, $v] = $this->borradorListo(null, [
+            'evento' => ['decision' => 'crear', 'nombre' => self::JORNADA, 'confirmar_distinto' => true],
+            'datos_comunes' => ['fecha' => '18 de noviembre de 2026'],
+        ]);
+
+        $r = $this->validarBorrador($id)->assertOk();
+        $this->assertNotContains('evento_ya_existe', array_column($r->json('bloqueos'), 'codigo'), 'con otra fecha NO se obliga a usar el evento anterior');
+        $this->assertTrue($r->json('listo'));
+        $aviso = collect($r->json('avisos'))->firstWhere('codigo', 'evento_homonimo_otra_fecha');
+        $this->assertNotNull($aviso, 'se avisa que existe otro evento con el mismo nombre');
+        $this->assertStringContainsString('20 de noviembre de 2026', $aviso['mensaje']);
+
+        $lote = Lote::findOrFail($this->confirmar($id, $v)->assertCreated()->json('lote_id'));
+        $nuevo = EventoCertificacion::findOrFail($lote->evento_id);
+        $this->assertNotSame($anterior->id, $nuevo->id, 'la base va a un evento NUEVO');
+        $this->assertSame(self::JORNADA, $nuevo->nombre, 'sin renombrar el evento');
+        $this->assertSame('18 de noviembre de 2026', $nuevo->fecha_texto, 'el evento nuevo lleva la fecha de su capacitación');
+        $this->assertSame($antes, $this->foto($anterior), 'el evento anterior no se modifica');
+        $this->assertSame(0, Lote::query()->where('evento_id', $anterior->id)->count(), 'ningún participante queda en el evento anterior');
+    }
+
+    public function test_mismo_nombre_otra_fecha_del_mismo_mes_crea_otro_evento_y_nunca_lo_une_al_anterior(): void
+    {
+        // Mismo nombre, mismo año y mismo mes (28 vs. 16 de octubre): antes, al crear la base, se REUTILIZABA en silencio el evento anterior.
+        $anterior = $this->jornadaExistente('28 de octubre de 2026');
+        [$id, $v] = $this->borradorListo(null, ['evento' => ['decision' => 'crear', 'nombre' => self::JORNADA, 'confirmar_distinto' => true]]);
+        $this->assertTrue($this->validarBorrador($id)->json('listo'));
+
+        $lote = Lote::findOrFail($this->confirmar($id, $v)->assertCreated()->json('lote_id'));
+        $this->assertNotSame($anterior->id, $lote->evento_id);
+        $this->assertSame(2, EventoCertificacion::query()->where('nombre_normalizado', NombreConservador::normalizar(self::JORNADA))->count());
+    }
+
+    public function test_mismo_nombre_y_misma_fecha_exige_confirmar_una_edicion_independiente(): void
+    {
+        $anterior = $this->jornadaExistente('16 de octubre de 2026');   // la misma fecha del Excel
+        $antes = $this->foto($anterior);
+        [$id, $v] = $this->borradorListo(null, ['evento' => ['decision' => 'crear', 'nombre' => self::JORNADA, 'confirmar_distinto' => true]]);
+
+        $bloqueo = collect($this->validarBorrador($id)->json('bloqueos'))->firstWhere('codigo', 'evento_ya_existe');
+        $this->assertNotNull($bloqueo, 'misma fecha: posible duplicado, se advierte y se detiene');
+        $this->assertSame($anterior->id, $bloqueo['eventos'][0]['id']);
+        $this->assertTrue($bloqueo['eventos'][0]['misma_fecha']);
+        $this->assertTrue($bloqueo['permite_edicion_independiente']);
+        $conteos = $this->conteos();
+        $this->confirmar($id, $v)->assertStatus(422);
+        $this->assertSame($conteos, $this->conteos(), 'sin confirmar no se crea nada');
+
+        // Confirmación explícita y propia: «es una edición independiente».
+        $v = $this->corregir($id, $v, ['evento' => ['confirmar_homonimo' => true]])->assertOk()->json('borrador.version');
+        $r = $this->validarBorrador($id);
+        $this->assertTrue($r->json('listo'));
+        $this->assertNotNull(collect($r->json('avisos'))->firstWhere('codigo', 'evento_homonimo_misma_fecha'));
+
+        $lote = Lote::findOrFail($this->confirmar($id, $v)->assertCreated()->json('lote_id'));
+        $this->assertNotSame($anterior->id, $lote->evento_id);
+        $this->assertSame($antes, $this->foto($anterior));
+    }
+
+    public function test_la_confirmacion_de_edicion_independiente_se_pierde_si_cambia_el_nombre_o_la_decision(): void
+    {
+        $this->jornadaExistente('16 de octubre de 2026');
+        [$id, $v] = $this->borradorListo(null, ['evento' => ['decision' => 'crear', 'nombre' => self::JORNADA, 'confirmar_distinto' => true, 'confirmar_homonimo' => true]]);
+        $this->assertTrue($this->validarBorrador($id)->json('listo'));
+
+        // Otro texto (aunque normalizado sea el mismo nombre): la confirmación ya no vale.
+        $v = $this->corregir($id, $v, ['evento' => ['nombre' => mb_strtoupper(self::JORNADA)]])->assertOk()->json('borrador.version');
+        $this->assertFalse(Importacion::findOrFail($id)->correcciones['evento']['confirmar_homonimo']);
+        $this->assertContains('evento_ya_existe', array_column($this->validarBorrador($id)->json('bloqueos'), 'codigo'));
+
+        $v = $this->corregir($id, $v, ['evento' => ['confirmar_homonimo' => true]])->assertOk()->json('borrador.version');
+        $v = $this->corregir($id, $v, ['evento' => ['decision' => 'asociar', 'evento_id' => $this->evento->id]])->assertOk()->json('borrador.version');
+        $this->assertFalse(Importacion::findOrFail($id)->correcciones['evento']['confirmar_homonimo'], 'cambiar la decisión también la quita');
+    }
+
+    public function test_confirmar_homonimo_debe_ser_verdadero_o_falso(): void
+    {
+        $id = $this->analizar()->assertCreated()->json('borrador.id');
+        $this->corregir($id, 1, ['evento' => ['decision' => 'crear', 'confirmar_homonimo' => 'si']])->assertStatus(422);
+    }
+
+    public function test_con_otra_fecha_sigue_siendo_posible_asociar_la_base_al_evento_existente(): void
+    {
+        $anterior = $this->jornadaExistente('20 de noviembre de 2026');
+        [$id, $v] = $this->borradorListo(null, ['evento' => ['decision' => 'asociar', 'evento_id' => $anterior->id]]);
+        $eventos = EventoCertificacion::count();
+
+        $lote = Lote::findOrFail($this->confirmar($id, $v)->assertCreated()->json('lote_id'));
+        $this->assertSame($anterior->id, $lote->evento_id);
+        $this->assertSame($eventos, EventoCertificacion::count());
+    }
 }
