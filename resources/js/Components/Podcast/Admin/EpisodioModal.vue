@@ -331,6 +331,10 @@ onBeforeUnmount(() => {
                   :error="form.errors.titulo"
                   @clearError="form.clearErrors('titulo')"
                 />
+                <p v-if="isEdit" class="text-[11px] text-slate-500 leading-snug">
+                  Si cambias el título, el número o la temporada, la dirección pública se actualiza y la
+                  anterior redirige automáticamente a la nueva.
+                </p>
 
                 <!-- YouTube -->
                 <div class="space-y-3">
