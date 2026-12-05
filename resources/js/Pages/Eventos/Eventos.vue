@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, nextTick, watch } from "vue";
-import { Head, router } from "@inertiajs/vue3";
+import { Head, router, usePage } from "@inertiajs/vue3";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout.vue";
 import {
   Plus,
@@ -19,7 +19,10 @@ import {
   Trash2,
   Undo2,
   Monitor,
+  Archive,
 } from "lucide-vue-next";
+import { haFinalizado, esSuperAdmin } from "@/Composables/Eventos/vigencia.js";
+import { archivarEvento, confirmarEliminacion, enviarEliminacion } from "@/Composables/Eventos/accionesEvento.js";
 
 import BtnUniversal from "@/Components/BtnUniversal.vue";
 import PreviewEventModal from "@/Components/Eventos/PreviewEventModal.vue";
@@ -36,6 +39,8 @@ const props = defineProps({
   stats_counts: Object,
   formularios: Array,
 });
+
+const puedeEliminar = esSuperAdmin(usePage().props.auth?.user);
 
 const searchQuery = ref("");
 const selectedEventForPreview = ref(null);
@@ -228,11 +233,7 @@ const filteredEventos = computed(() => {
 });
 
 const eliminarEvento = (evento) => {
-  if (
-    confirm(
-      `¿Estás seguro de que deseas eliminar "${evento.titulo}"? Esta acción destruirá todos sus archivos.`
-    )
-  ) {
+  if (confirmarEliminacion(evento.titulo)) {
     pendingDeletions.value.add(evento.id);
 
     undoToast.value.show = true;
@@ -251,9 +252,7 @@ const eliminarEvento = (evento) => {
       undoToast.value.show = false;
       pendingDeletions.value.delete(evento.id);
 
-      router.delete(route("eventos.destroy", evento.id), {
-        preserveScroll: true,
-      });
+      enviarEliminacion(evento.id);
     }, 8000);
   }
 };
@@ -418,6 +417,13 @@ const modalidadRemotaDupla = { SEM_DUPLA: "Streaming", JOR_DUPLA: "Virtual" };
                 >
                   {{ evento.estado?.tipo_estado || "Borrador" }}
                 </span>
+                <span
+                  v-if="haFinalizado(evento)"
+                  class="rounded-md bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-white shadow-sm"
+                  data-finalizado
+                >
+                  Finalizado
+                </span>
               </div>
 
               <div
@@ -538,6 +544,15 @@ const modalidadRemotaDupla = { SEM_DUPLA: "Streaming", JOR_DUPLA: "Virtual" };
                     <Copy class="w-4 h-4" />
                   </button>
                   <button
+                    @click="archivarEvento(evento)"
+                    class="p-2 text-slate-400 hover:text-red-600 hover:bg-white rounded-xl transition-all"
+                    title="Archivar"
+                    aria-label="Archivar evento"
+                  >
+                    <Archive class="w-4 h-4" />
+                  </button>
+                  <button
+                    v-if="puedeEliminar"
                     @click="eliminarEvento(evento)"
                     class="p-2 text-slate-400 hover:text-red-600 hover:bg-white rounded-xl transition-all"
                     title="Eliminar"
@@ -585,6 +600,13 @@ const modalidadRemotaDupla = { SEM_DUPLA: "Streaming", JOR_DUPLA: "Virtual" };
                   :class="getStatusClass(evento.estado_id).split(' ')[1]"
                 >
                   {{ evento.estado?.tipo_estado }}
+                </span>
+                <span
+                  v-if="haFinalizado(evento)"
+                  class="rounded-md bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-white shadow-sm"
+                  data-finalizado
+                >
+                  Finalizado
                 </span>
               </div>
               <h4
@@ -649,6 +671,15 @@ const modalidadRemotaDupla = { SEM_DUPLA: "Streaming", JOR_DUPLA: "Virtual" };
                 <Copy class="w-4 h-4" />
               </button>
               <button
+                @click="archivarEvento(evento)"
+                class="p-2.5 text-slate-400 hover:text-indigo-600 hover:bg-white rounded-xl transition-all"
+                title="Archivar"
+                aria-label="Archivar evento"
+              >
+                <Archive class="w-4 h-4" />
+              </button>
+              <button
+                v-if="puedeEliminar"
                 @click="eliminarEvento(evento)"
                 class="p-2.5 bg-rose-50 text-rose-400 hover:text-rose-600 hover:bg-rose-100 rounded-xl transition-all"
                 title="Eliminar"
@@ -684,6 +715,13 @@ const modalidadRemotaDupla = { SEM_DUPLA: "Streaming", JOR_DUPLA: "Virtual" };
                   :class="getStatusClass(evento.estado_id)"
                 >
                   {{ evento.estado?.tipo_estado || "Borrador" }}
+                </span>
+                <span
+                  v-if="haFinalizado(evento)"
+                  class="rounded-md bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-white shadow-sm"
+                  data-finalizado
+                >
+                  Finalizado
                 </span>
               </div>
             </div>
@@ -721,6 +759,15 @@ const modalidadRemotaDupla = { SEM_DUPLA: "Streaming", JOR_DUPLA: "Virtual" };
                     <Copy class="w-4 h-4" />
                   </button>
                   <button
+                    @click="archivarEvento(evento)"
+                    class="p-2.5 text-slate-400 hover:text-indigo-600 hover:bg-white rounded-xl transition-all shadow-sm"
+                    title="Archivar"
+                    aria-label="Archivar evento"
+                  >
+                    <Archive class="w-4 h-4" />
+                  </button>
+                  <button
+                    v-if="puedeEliminar"
                     @click="eliminarEvento(evento)"
                     class="p-2.5 text-slate-400 hover:text-rose-600 hover:bg-white rounded-xl transition-all shadow-sm"
                   >

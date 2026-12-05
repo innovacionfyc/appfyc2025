@@ -31,6 +31,8 @@ const props = defineProps({
   // Estado
   loading: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
+  // En false, un botón deshabilitado se atenúa sin aparentar que está procesando.
+  spinOnDisabled: { type: Boolean, default: true },
 });
 
 // --- LÓGICA DE ESTILOS ---
@@ -63,7 +65,8 @@ const sizes = {
 const iconSizes = { sm: "text-base", md: "text-lg", lg: "text-xl", xl: "text-2xl" };
 
 // Detectamos si el botón está en estado de "espera" (ya sea por prop loading o disabled)
-const isVisualLoading = computed(() => props.loading || props.disabled);
+const isVisualLoading = computed(() => props.loading || (props.disabled && props.spinOnDisabled));
+const isBlocked = computed(() => props.disabled && !isVisualLoading.value);
 
 const classes = computed(() => {
   let variantClass = variants[props.variant];
@@ -73,7 +76,7 @@ const classes = computed(() => {
       .replace(/shadow-.*?/g, ''); 
   }
   // Añadimos opacidad reducida si está cargando
-  return `${baseClasses} ${variantClass} ${sizes[props.size]} ${isVisualLoading.value ? 'cursor-wait opacity-80' : ''}`;
+  return `${baseClasses} ${variantClass} ${sizes[props.size]} ${isVisualLoading.value ? 'cursor-wait opacity-80' : ''} ${isBlocked.value ? 'opacity-50' : ''}`;
 });
 
 const dynamicStyle = computed(() => {

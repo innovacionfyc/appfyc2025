@@ -17,6 +17,7 @@ import {
   Info,
 } from "lucide-vue-next";
 import BaseStepperModal from "../Modales/BaseStepperModal.vue";
+import RevisionFechas from "./RevisionFechas.vue";
 import FormInput from "../Shared/inputs/FormInput.vue";
 import { moduloSinModalidad } from "@/Composables/Eventos/tarifasEvento.js";
 import {
@@ -38,6 +39,11 @@ const props = defineProps({
 });
 
 const emit = defineEmits(["close", "openDependency", "success"]);
+
+// Fechas: en el paso de agenda no se avanza con errores ni con advertencias sin confirmar.
+const PASO_AGENDA = 2;
+const pasoActual = ref(1);
+const fechasListas = ref(true);
 
 // --- ESTADOS DE LA VISTA PREVIA ---
 const deviceMode = ref("desktop");
@@ -81,6 +87,7 @@ const form = useForm({
   fecha_hora_fin: "",
   fecha_hora_inicio: "",
   fecha_hora_fin: "",
+  confirmacion_fechas: "",
   ubicacion: null,
   formulario_base_id: "",
   conferencistas: [],
@@ -275,6 +282,9 @@ const toggleSpeaker = (id) => {
 };
 
 const clearForm = () => {
+  pasoActual.value = 1;
+  fechasListas.value = true;
+  form.confirmacion_fechas = "";
   form.id = null;
   form.id_origen_duplicado = null;
   form.modo_evento = "";
@@ -400,6 +410,7 @@ watch(
           return dbDate.replace(" ", "T").substring(0, 16);
         };
 
+        form.confirmacion_fechas = "";
         form.fecha_hora_inicio = formatForInput(evento.fecha_hora_inicio);
         form.fecha_hora_fin = formatForInput(evento.fecha_hora_fin);
 
@@ -517,6 +528,8 @@ const toggleSubtemas = (modulo) => {
     :activeColor="selectedArea.color_hex_principal"
     :loading="form.processing"
     :errors="form.errors"
+    :isValid="pasoActual !== PASO_AGENDA || fechasListas"
+    @step-change="pasoActual = $event"
     @close="emit('close')"
     @submit="submit"
   >
@@ -603,6 +616,14 @@ const toggleSubtemas = (modulo) => {
                   required
                 />
               </div>
+
+              <RevisionFechas
+                v-model="form.confirmacion_fechas"
+                :eventoId="form.id"
+                :inicio="form.fecha_hora_inicio || ''"
+                :fin="form.fecha_hora_fin || ''"
+                @estado="fechasListas = $event"
+              />
 
               <div class="flex items-center justify-between gap-4">
                 <FormInput

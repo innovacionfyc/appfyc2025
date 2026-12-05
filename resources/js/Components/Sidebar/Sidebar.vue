@@ -45,7 +45,7 @@ const navItems = [
     submenu: [
       { name: "Eventos activos", href: "/admin/eventos/data", icon: ClipboardList },
       { name: "Calendario", href: "/admin/eventos/calendario", icon: Calendar },
-      { name: "Caducados", href: "/admin/eventos/data/archivados", icon: History },
+      { name: "Archivados", href: "/admin/eventos/data/archivados", icon: History },
     ],
   },
   {

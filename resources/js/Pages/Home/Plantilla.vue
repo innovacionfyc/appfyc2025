@@ -27,10 +27,15 @@ import MensajesLayout from "@/Layouts/MensajesLayout.vue";
 import GuestLayout from "@/Layouts/GuestLayout.vue";
 import { tarifasVisibles, etiquetaTarifaUnica } from "@/Composables/Eventos/tarifasEvento.js";
 import { PUBLICAMENTE_HABLANDO, esSinCosto } from "@/Composables/Eventos/publicamenteHablando.js";
+import { haFinalizado, instanteColombia } from "@/Composables/Eventos/vigencia.js";
 import FormProvicionalModal from "@/Components/Formularios/FormProvicionalModal.vue";
 
 const { props } = usePage();
 const evento = props.evento;
+// El servidor decide al cargar; el contador solo actualiza la pantalla si el evento termina con la ficha abierta.
+const finalizado = ref(Boolean(props.vigencia?.finalizado));
+const archivado = Boolean(props.vigencia?.archivado);
+const inscripcionVisible = computed(() => !finalizado.value && !archivado);
 
 const formatPrice = (value) => {
   if (!value) return "Gratuito";
@@ -76,8 +81,10 @@ const isLive = ref(false);
 let timer = null;
 
 const startCountdown = () => {
-  const targetDate = new Date(evento.fecha_hora_inicio).getTime();
-  const endDate = new Date(evento.fecha_hora_fin).getTime();
+  if (!inscripcionVisible.value) return;
+
+  const targetDate = instanteColombia(evento.fecha_hora_inicio);
+  const endDate = instanteColombia(evento.fecha_hora_fin) ?? targetDate;
 
   timer = setInterval(() => {
     const now = new Date().getTime();
@@ -92,6 +99,8 @@ const startCountdown = () => {
 
     if (distanceEnd <= 0) {
       isLive.value = false;
+      finalizado.value = haFinalizado(evento);
+      if (finalizado.value) showModal.value = false;
       clearInterval(timer);
       return;
     }
@@ -312,6 +321,12 @@ const sinCosto = esSinCosto(evento?.tipo_evento);
 const textoBotonInscripcion = esPublicamenteHablando ? "Inscríbase aquí" : "Inscribirme ahora";
 const textoGratuito = sinCosto ? "Sin costo" : "Gratuito";
 const textoInversion = sinCosto ? "Previa inscripción" : "Inversión para esta fecha";
+// Sin inscripción abierta, la tarjeta conserva los valores como referencia sin invitar a inscribirse.
+const tituloCupo = computed(() => {
+  if (inscripcionVisible.value) return "Asegure su cupo";
+  return finalizado.value ? "Evento finalizado" : "Evento archivado";
+});
+const textoValor = computed(() => (inscripcionVisible.value ? textoInversion : "Valores publicados para este evento"));
 const tituloEquipo = esPublicamenteHablando ? "Invitados" : "Equipo Académico";
 const tituloTemario = esPublicamenteHablando ? "Descripción" : "Contenido temático";
 const sufijoHorario = esPublicamenteHablando ? " (hora de Colombia)" : "";
@@ -431,7 +446,21 @@ const closeSpeakerModal = () => {
             </div>
             <div class="my-10">
               <div
-                v-if="isLive"
+                v-if="!inscripcionVisible"
+                class="mx-auto w-fit max-w-[19rem] rounded-3xl border border-white/20 bg-[#0B192C]/90 px-5 py-4 backdrop-blur-md"
+                role="status"
+                data-evento-cerrado
+              >
+                <p class="text-2xl sm:text-3xl font-black text-white">
+                  {{ finalizado ? "Evento finalizado" : "Evento archivado" }}
+                </p>
+                <p class="mt-1 text-sm sm:text-base font-medium text-white/80">
+                  Conservamos esta ficha para consultar su programa académico.
+                </p>
+              </div>
+
+              <div
+                v-else-if="isLive"
                 class="flex flex-col items-center justify-center animate-in fade-in zoom-in duration-700"
               >
                 <div class="relative flex items-center justify-center">
@@ -575,12 +604,13 @@ const closeSpeakerModal = () => {
                     <!-- El arte trae «Inscríbase aquí»: tocarlo abre el mismo formulario que el botón. -->
                     <picture
                       v-if="evento?.imagen_relacionada"
-                      role="button"
-                      tabindex="0"
-                      :aria-label="`${textoBotonInscripcion}: ${evento?.titulo}`"
-                      class="block cursor-pointer"
-                      @click="showModal = true"
-                      @keydown.enter="showModal = true"
+                      :role="inscripcionVisible ? 'button' : undefined"
+                      :tabindex="inscripcionVisible ? 0 : undefined"
+                      :aria-label="inscripcionVisible ? `${textoBotonInscripcion}: ${evento?.titulo}` : undefined"
+                      class="block"
+                      :class="{ 'cursor-pointer': inscripcionVisible }"
+                      @click="inscripcionVisible && (showModal = true)"
+                      @keydown.enter="inscripcionVisible && (showModal = true)"
                     >
                       <source
                         v-if="evento?.imagen_movil"
@@ -810,12 +840,12 @@ const closeSpeakerModal = () => {
                       <div class="flex items-center justify-between">
                         <div>
                           <h3 class="text-xl font-black text-white tracking-tight">
-                            Asegure su cupo
+                            {{ tituloCupo }}
                           </h3>
                           <p
                             class="text-[10px] text-slate-500 font-bold uppercase tracking-widest mt-1"
                           >
-                            {{ textoInversion }}
+                            {{ textoValor }}
                           </p>
                         </div>
                         <div
@@ -895,6 +925,7 @@ const closeSpeakerModal = () => {
                           </p>
                         </div>
                         <BtnUniversal
+                          v-if="inscripcionVisible"
                           @click="showModal = true"
                           :label="textoBotonInscripcion"
                           icon="send"
@@ -926,12 +957,12 @@ const closeSpeakerModal = () => {
                       <div class="flex items-center justify-between gap-2">
                         <div>
                           <h3 class="text-xl font-bold text-white tracking-tight">
-                            Asegure su cupo
+                            {{ tituloCupo }}
                           </h3>
                           <p
                             class="text-[10px] text-slate-50 font-bold uppercase tracking-widest mt-1"
                           >
-                            {{ textoInversion }}
+                            {{ textoValor }}
                           </p>
                         </div>
                         
@@ -994,6 +1025,7 @@ const closeSpeakerModal = () => {
                           </p>
                         </div>
                         <BtnUniversal
+                          v-if="inscripcionVisible"
                           @click="showModal = true"
                           :label="textoBotonInscripcion"
                           icon="send"
@@ -1025,12 +1057,12 @@ const closeSpeakerModal = () => {
                       <div class="flex items-center justify-between">
                         <div>
                           <h3 class="text-2xl font-black text-slate-800 tracking-tight">
-                            Asegure su cupo
+                            {{ tituloCupo }}
                           </h3>
                           <p
                             class="text-[10px] text-slate-500 font-bold uppercase tracking-widest mt-1"
                           >
-                            {{ textoInversion }}
+                            {{ textoValor }}
                           </p>
                         </div>
                         <div
@@ -1109,6 +1141,7 @@ const closeSpeakerModal = () => {
                           </p>
                         </div>
                         <BtnUniversal
+                          v-if="inscripcionVisible"
                           @click="showModal = true"
                           :label="textoBotonInscripcion"
                           icon="send"
@@ -1141,12 +1174,12 @@ const closeSpeakerModal = () => {
                       <div class="flex items-center justify-between">
                         <div>
                           <h3 class="text-2xl font-bold text-white tracking-tight">
-                            Asegure su cupo
+                            {{ tituloCupo }}
                           </h3>
                           <p
                             class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1"
                           >
-                            {{ textoInversion }}
+                            {{ textoValor }}
                           </p>
                         </div>
                         <div
@@ -1259,6 +1292,7 @@ const closeSpeakerModal = () => {
                           </p>
                         </div>
                         <BtnUniversal
+                          v-if="inscripcionVisible"
                           @click="showModal = true"
                           :label="textoBotonInscripcion"
                           icon="send"

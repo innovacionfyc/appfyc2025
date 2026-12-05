@@ -5,7 +5,8 @@ namespace App\Http\Controllers\Evento;
 use App\Http\Controllers\Controller;
 use App\Models\Evento;
 use App\Models\ContenidoTematico;
-use App\Models\Movimiento;
+use App\Support\Eventos\AuditoriaEvento;
+use App\Support\Eventos\RevisionFechas;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -253,49 +254,113 @@ class EventoController extends Controller
         ]);
     }
 
-    public function destroy(Evento $evento)
+    /**
+     * Retira el evento a la papelera. No borra imágenes ni folletos, ni desvincula conferencistas, ni
+     * elimina el contenido temático: todo se puede restaurar. El borrado físico no existe en el panel.
+     */
+    public function destroy(Request $request, Evento $evento)
     {
+        $request->validate(
+            ['confirmacion' => 'required|in:ELIMINAR'],
+            ['confirmacion.*' => 'Escriba ELIMINAR para confirmar.']
+        );
+
         try {
             DB::transaction(function () use ($evento) {
-                if ($evento->imagen_relacionada) {
-                    $cleanImage = str_replace(['/storage/', 'storage/'], '', $evento->imagen_relacionada);
-                    Storage::disk('public')->delete($cleanImage);
-                }
-
-                if ($evento->imagen_movil) {
-                    Storage::disk('public')->delete(str_replace(['/storage/', 'storage/'], '', $evento->imagen_movil));
-                }
-
-                if ($evento->url_folleto) {
-                    $cleanFolleto = str_replace(['/storage/', 'storage/'], '', $evento->url_folleto);
-                    Storage::disk('public')->delete($cleanFolleto);
-                }
-
-                $evento->conferencistas()->detach();
-
-                if ($evento->contenidoTematico) {
-                    $evento->contenidoTematico()->delete();
-                }
-
-                $evento->delete();
+                $actual = Evento::whereKey($evento->getKey())->lockForUpdate()->firstOrFail();
+                $antes = AuditoriaEvento::foto($actual);
+                $actual->delete();
+                AuditoriaEvento::registrar('eliminacion', $actual, 'El usuario eliminó el evento: '.$actual->titulo, [
+                    'cambios' => AuditoriaEvento::cambios($antes, []),
+                ]);
             });
 
-            return back();
+            return back()->with('success', 'El evento se eliminó. Sus archivos y datos se conservan y se puede restaurar.');
 
         } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Error al intentar eliminar el evento: ' . $e->getMessage());
+            Log::error('Error al eliminar el Evento: '.$e->getMessage());
+
+            return back()->with('error', 'No fue posible eliminar el evento.');
         }
     }
 
     public function restore($id)
     {
+        $evento = DB::transaction(function () use ($id) {
+            $evento = Evento::withTrashed()->lockForUpdate()->findOrFail($id);
+            $evento->restore();
+            // Las eliminaciones anteriores a HOME-004 también retiraban el contenido temático.
+            $evento->contenidoTematico()->withTrashed()->first()?->restore();
+            AuditoriaEvento::registrar('restauracion', $evento, 'Se restauró la jornada: '.$evento->titulo);
 
-        $evento = Evento::withTrashed()->findOrFail($id);
-        $evento->restore();
+            return $evento;
+        });
 
-        Movimiento::registrar('restauracion', 'eventos', "Se restauró la jornada: " . $evento->titulo);
+        return back()->with('success', 'La jornada "'.$evento->titulo.'" ha sido restaurada con éxito.');
+    }
 
-        return back()->with('success', 'La jornada ha sido restaurada con éxito.');
+    /** Saca el evento de circulación sin tocar nada de su contenido; la ficha pública se conserva. */
+    public function archivar(Evento $evento)
+    {
+        return $this->cambiarArchivo($evento, true);
+    }
+
+    public function desarchivar(Evento $evento)
+    {
+        return $this->cambiarArchivo($evento, false);
+    }
+
+    private function cambiarArchivo(Evento $evento, bool $archivar)
+    {
+        try {
+            $hecho = DB::transaction(function () use ($evento, $archivar) {
+                $actual = Evento::whereKey($evento->getKey())->lockForUpdate()->firstOrFail();
+                if (((int) $actual->estado_id === Evento::ESTADO_ARCHIVADO) === $archivar) {
+                    return false;
+                }
+
+                $antes = AuditoriaEvento::foto($actual);
+                $actual->update(['estado_id' => $archivar ? Evento::ESTADO_ARCHIVADO : AuditoriaEvento::estadoPrevioAlArchivo($actual)]);
+                AuditoriaEvento::registrar(
+                    $archivar ? 'archivo' : 'desarchivo',
+                    $actual,
+                    ($archivar ? 'El usuario archivó el evento: ' : 'El usuario recuperó del archivo el evento: ').$actual->titulo,
+                    ['cambios' => AuditoriaEvento::cambios($antes, AuditoriaEvento::foto($actual))]
+                );
+
+                return true;
+            });
+        } catch (\Exception $e) {
+            Log::error('Error al cambiar el archivo del Evento: '.$e->getMessage());
+
+            return back()->with('error', 'No fue posible completar la acción.');
+        }
+
+        if (! $hecho) {
+            return back()->with('error', $archivar ? 'El evento ya estaba archivado.' : 'El evento no está archivado.');
+        }
+
+        return back()->with('success', $archivar
+            ? 'Evento archivado. Su ficha pública y sus archivos se conservan.'
+            : 'Evento recuperado del archivo.');
+    }
+
+    /** Consulta previa del formulario: las mismas reglas del guardado, sin guardar nada. */
+    public function revisarFechas(Request $request)
+    {
+        $datos = $request->validate([
+            'evento_id' => 'nullable|integer|exists:eventos,id',
+            'fecha_hora_inicio' => 'nullable|date',
+            'fecha_hora_fin' => 'nullable|date',
+        ]);
+        $actual = isset($datos['evento_id']) ? Evento::find($datos['evento_id']) : null;
+
+        return response()->json(RevisionFechas::evaluar(
+            $datos['fecha_hora_inicio'] ?? null,
+            $datos['fecha_hora_fin'] ?? null,
+            $actual?->fecha_hora_inicio,
+            $actual?->fecha_hora_fin
+        ));
     }
 
 
@@ -382,7 +447,12 @@ class EventoController extends Controller
 
             $validated['slug'] = "{$shortUuid}-{$modoSlug}-{$tituloSlug}";
 
-            DB::transaction(function () use (&$validated, $request, $evento) {
+            DB::transaction(function () use (&$validated, $request, &$evento) {
+                // Se compara contra lo que hay guardado en este instante, no contra lo que cargó el formulario.
+                $evento = Evento::whereKey($evento->getKey())->lockForUpdate()->firstOrFail();
+                $advertencias = RevisionFechas::exigir($validated, $request->input('confirmacion_fechas'), $evento->fecha_hora_inicio, $evento->fecha_hora_fin);
+                $antes = AuditoriaEvento::foto($evento);
+
                 $evento->contenidoTematico->update([
                     'modulos' => $validated['contenido_tematico'],
                     'alcance' => $validated['subtitulo'] ?? null
@@ -427,13 +497,12 @@ class EventoController extends Controller
                     }
                     $evento->conferencistas()->sync($syncData);
                 }
-            });
 
-            Movimiento::registrar(
-                tipo: 'actualizacion',
-                modulo: 'eventos',
-                descripcion: "El usuario actualizó el evento: " . $evento->titulo
-            );
+                AuditoriaEvento::registrar('actualizacion', $evento, 'El usuario actualizó el evento: '.$evento->titulo, [
+                    'cambios' => AuditoriaEvento::cambios($antes, AuditoriaEvento::foto($evento)),
+                    'advertencias_aceptadas' => $advertencias,
+                ]);
+            });
 
             return back()->with('success', '¡El evento "' . $evento->titulo . '" se ha actualizado correctamente!');
 
@@ -500,6 +569,8 @@ class EventoController extends Controller
             ], [...self::MENSAJES_URL_INSCRIPCION, ...$this->mensajesDuplasHibridas($request), ...$this->mensajesTarifaUnica($request)]);
 
             $validated = $this->retirarOtrasTarifas($request, $validated);
+            // Antes de copiar archivos: crear y duplicar pasan por las mismas reglas.
+            $advertencias = RevisionFechas::exigir($validated, $request->input('confirmacion_fechas'));
 
             $modo = strtolower($validated['modo_evento'] ?? '');
             $modoSlug = 'evt';
@@ -580,7 +651,7 @@ class EventoController extends Controller
                 $rutaFolleto_secundario = $copyServerFile($eventoOrigen->url_folleto_secundario, 'eventos/folletos_secundarios');
             }
 
-            $eventoCreado = DB::transaction(function () use ($validated, $rutaImagen, $rutaImagenMovil, $rutaFolleto, $rutaFolleto_secundario, $slugGenerado) {
+            $eventoCreado = DB::transaction(function () use ($validated, $request, $advertencias, $rutaImagen, $rutaImagenMovil, $rutaFolleto, $rutaFolleto_secundario, $slugGenerado) {
                 $contenido = ContenidoTematico::create([
                     'modulos' => $validated['contenido_tematico'],
                     'alcance' => $validated['subtitulo'] ?? null,
@@ -641,16 +712,17 @@ class EventoController extends Controller
                     $nuevoEvento->conferencistas()->sync($syncData);
                 }
 
+                $duplicado = $request->filled('id_origen_duplicado');
+                AuditoriaEvento::registrar(
+                    $duplicado ? 'duplicacion_manual' : 'registro',
+                    $nuevoEvento,
+                    ($duplicado ? 'El usuario duplicó el evento: ' : 'El usuario creó el evento: ').$nuevoEvento->titulo,
+                    ($duplicado ? ['evento_origen_id' => (int) $request->input('id_origen_duplicado')] : [])
+                        + ['cambios' => AuditoriaEvento::cambios([], AuditoriaEvento::foto($nuevoEvento)), 'advertencias_aceptadas' => $advertencias]
+                );
+
                 return $nuevoEvento;
             });
-
-            Movimiento::registrar(
-                tipo: $request->filled('id_origen_duplicado') ? 'duplicacion_manual' : 'registro',
-                modulo: 'eventos',
-                descripcion: $request->filled('id_origen_duplicado')
-                ? "El usuario duplicó el evento: " . $eventoCreado->titulo
-                : "El usuario creó el evento: " . $eventoCreado->titulo
-            );
 
             return back()->with('success', '¡El evento "' . $eventoCreado->titulo . '" se ha procesado correctamente!');
 
