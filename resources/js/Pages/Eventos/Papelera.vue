@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, nextTick } from "vue";
-import { Head, router, usePage } from "@inertiajs/vue3";
+import { Head, Link, router, usePage } from "@inertiajs/vue3";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout.vue";
 import {
   Archive,
@@ -150,6 +150,7 @@ const deshacerEliminacion = () => {
             <div>
               <h2 class="text-3xl font-black text-white">Eventos Archivados</h2>
               <p class="text-slate-400 text-xs font-bold uppercase tracking-[0.3em]">Estado_ID: 5 (Historial)</p>
+              <Link v-if="puedeEliminar" :href="route('eventos.papelera')" class="mt-1 inline-block text-slate-400 text-xs font-bold underline underline-offset-4 hover:text-white" data-ver-eliminados>Ver eliminados</Link>
             </div>
           </div>
 

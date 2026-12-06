@@ -542,7 +542,7 @@ const toggleSubtemas = (modulo) => {
                 <Info class="w-3 h-3" /> Identidad del Evento
               </h4>
 
-              <div class="flex justify-between gap-4">
+              <div class="flex flex-col sm:flex-row justify-between gap-4">
                 <FormInput
                   label="Línea de formación"
                   v-model="form.modo_evento"
@@ -596,7 +596,7 @@ const toggleSubtemas = (modulo) => {
                 <Calendar class="w-3 h-3" /> Agenda y Costos
               </h4>
 
-              <div class="flex justify-between gap-4">
+              <div class="flex flex-col sm:flex-row justify-between gap-4">
                 <FormInput
                   label="Inicio de Jornada"
                   type="datetime-local"
@@ -625,7 +625,7 @@ const toggleSubtemas = (modulo) => {
                 @estado="fechasListas = $event"
               />
 
-              <div class="flex items-center justify-between gap-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <FormInput
                   label="Modalidad"
                   type="select"

@@ -7,6 +7,7 @@ use App\Models\Evento;
 use App\Models\ContenidoTematico;
 use App\Support\Eventos\AuditoriaEvento;
 use App\Support\Eventos\RevisionFechas;
+use App\Support\Eventos\VigenciaEvento;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -288,13 +289,22 @@ class EventoController extends Controller
     {
         $evento = DB::transaction(function () use ($id) {
             $evento = Evento::withTrashed()->lockForUpdate()->findOrFail($id);
+            if (! $evento->trashed()) {
+                return null;
+            }
             $evento->restore();
             // Las eliminaciones anteriores a HOME-004 también retiraban el contenido temático.
             $evento->contenidoTematico()->withTrashed()->first()?->restore();
-            AuditoriaEvento::registrar('restauracion', $evento, 'Se restauró la jornada: '.$evento->titulo);
+            AuditoriaEvento::registrar('restauracion', $evento, 'Se restauró la jornada: '.$evento->titulo, [
+                'faltantes' => $this->elementosFaltantes($evento),
+            ]);
 
             return $evento;
         });
+
+        if ($evento === null) {
+            return back()->with('error', 'El evento no está eliminado.');
+        }
 
         return back()->with('success', 'La jornada "'.$evento->titulo.'" ha sido restaurada con éxito.');
     }
@@ -509,6 +519,12 @@ class EventoController extends Controller
         } catch (ValidationException $e) {
             throw $e;
         } catch (\Exception $e) {
+            // Solo los archivos que esta petición acababa de guardar; los anteriores del evento no se tocan.
+            foreach (['imagen_relacionada', 'imagen_movil', 'url_folleto', 'url_folleto_secundario'] as $campo) {
+                if ($request->hasFile($campo) && ! empty($validated[$campo]) && is_string($validated[$campo])) {
+                    Storage::disk('public')->delete($validated[$campo]);
+                }
+            }
             Log::error('Error crítico al actualizar el Evento: ' . $e->getMessage());
             return back()->withErrors([
                 'general' => 'Ocurrió un error inesperado al actualizar el evento.'
@@ -729,6 +745,12 @@ class EventoController extends Controller
         } catch (ValidationException $e) {
             throw $e;
         } catch (\Exception $e) {
+            // Todo lo guardado o copiado arriba es nuevo de esta petición; los archivos del evento original no se tocan.
+            foreach ([$rutaImagen ?? null, $rutaImagenMovil ?? null, $rutaFolleto ?? null, $rutaFolleto_secundario ?? null] as $ruta) {
+                if ($ruta) {
+                    Storage::disk('public')->delete($ruta);
+                }
+            }
             Log::error('Error crítico al procesar el Evento: ' . $e->getMessage());
             return back()->withErrors([
                 'general' => 'Ocurrió un error inesperado al procesar el evento.'
@@ -739,42 +761,59 @@ class EventoController extends Controller
 
 
 
+    /**
+     * Eventos eliminados (retiro lógico). Solo lectura: restaurar se hace con una acción aparte, con confirmación.
+     * Avisa de lo que ya no existe en los eventos eliminados por la versión anterior, que borraba archivos y vínculos.
+     */
     public function papelera(): Response
     {
-        $eventos = Evento::with([
-            'areaFormacion',
-            'estado',
-            'conferencistas',
-            'contenidoTematico',
-            'organizador.perfilOrganizador'
-        ])
-            ->latest()
-            ->get();
-
-        $organizador = Usuario::whereHas('perfilOrganizador', function ($query) {
-            $query->where('rol_id', 3);
-        })
-            ->with('perfilOrganizador')
+        $eventos = Evento::onlyTrashed()
+            ->with(['conferencistas:id', 'contenidoTematico' => fn ($q) => $q->withTrashed()])
+            ->orderByDesc('deleted_at')
             ->get()
-            ->map(fn($u) => [
-                'id' => $u->id,
-                'nombre' => $u->perfilOrganizador
-                    ? $u->perfilOrganizador->primer_nombre . ' ' . $u->perfilOrganizador->segundo_nombre . ' ' . $u->perfilOrganizador->primer_apellido
-                    : $u->email
-            ]);
+            ->map(fn (Evento $e) => [
+                'id' => $e->id,
+                'titulo' => $e->titulo,
+                'slug' => $e->slug,
+                'tipo_evento' => $e->tipo_evento,
+                'modalidad' => $e->modalidad,
+                'fecha_hora_inicio' => $e->fecha_hora_inicio,
+                'fecha_hora_fin' => $e->fecha_hora_fin,
+                'deleted_at' => $e->deleted_at?->toDateTimeString(),
+                'finalizado' => VigenciaEvento::haFinalizado($e),
+                'faltantes' => $this->elementosFaltantes($e),
+            ])->values();
 
-        $estados = Estado::all();
-        $areas = AreaFormacion::all();
-        $conferencistas = PerfilConferencista::with('areaEncargada')->get();
+        return Inertia::render('Eventos/Eliminados', ['eventos' => $eventos]);
+    }
 
-        return Inertia::render('Eventos/Papelera', [
-            'eventos' => $eventos,
-            'areas' => $areas,
-            'estados' => $estados,
-            'conferencistas' => $conferencistas,
-            'formularios' => FormularioBase::all(),
-            'organizador' => $organizador
-        ]);
+    /** @return list<string> Lo que el evento debería tener y ya no tiene (archivos, conferencistas, contenido). */
+    private function elementosFaltantes(Evento $evento): array
+    {
+        $evento->loadMissing(['conferencistas:id', 'contenidoTematico' => fn ($q) => $q->withTrashed()]);
+        $existe = fn (?string $ruta) => filled($ruta) && Storage::disk('public')->exists(str_replace(['/storage/', 'storage/'], '', $ruta));
+        $faltantes = [];
+
+        if (! $existe($evento->imagen_relacionada)) {
+            $faltantes[] = 'imagen';
+        }
+        if (filled($evento->imagen_movil) && ! $existe($evento->imagen_movil)) {
+            $faltantes[] = 'imagen móvil';
+        }
+        if (! $existe($evento->url_folleto)) {
+            $faltantes[] = 'folleto';
+        }
+        if (filled($evento->url_folleto_secundario) && ! $existe($evento->url_folleto_secundario)) {
+            $faltantes[] = 'folleto adicional';
+        }
+        if ($evento->conferencistas->isEmpty()) {
+            $faltantes[] = 'conferencistas';
+        }
+        if ($evento->contenidoTematico === null || $evento->contenidoTematico->trashed()) {
+            $faltantes[] = 'contenido temático';
+        }
+
+        return $faltantes;
     }
 
     public function archivados(): Response

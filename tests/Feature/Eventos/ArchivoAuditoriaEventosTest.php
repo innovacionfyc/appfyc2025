@@ -182,7 +182,7 @@ class ArchivoAuditoriaEventosTest extends EventosTestCase
         $evento->contenidoTematico->delete();
         $evento->delete();
 
-        $this->actingAs($this->admin())->post(route('eventos.restore', $evento->id))->assertSessionHas('success');
+        $this->actingAs($this->superAdmin())->post(route('eventos.restore', $evento->id))->assertSessionHas('success');
 
         $this->assertNotNull(Evento::find($evento->id)->contenidoTematico);
     }
