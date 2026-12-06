@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, nextTick } from "vue";
-import { Head, router } from "@inertiajs/vue3";
+import { Head, Link, router, usePage } from "@inertiajs/vue3";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout.vue";
 import {
   Archive,
@@ -12,7 +12,11 @@ import {
   Users,
   Copy,
   LayoutGrid,
+  ArchiveRestore,
+  Undo2,
 } from "lucide-vue-next";
+import { haFinalizado, esSuperAdmin, ESTADO_ARCHIVADO } from "@/Composables/Eventos/vigencia.js";
+import { confirmarEliminacion, enviarEliminacion, recuperarEvento } from "@/Composables/Eventos/accionesEvento.js";
 
 // Componentes Reutilizables
 import BtnUniversal from "@/Components/BtnUniversal.vue";
@@ -48,13 +52,7 @@ const headerStats = computed(() => [
   }
 ]);
 
-const deleteEvent = (id) => {
-  if (confirm("¿Eliminar permanentemente? Esta acción es irreversible y borrará archivos y registros.")) {
-    router.delete(route("eventos.destroy", id), { 
-        preserveScroll: true,
-    });
-  }
-};
+const puedeEliminar = esSuperAdmin(usePage().props.auth?.user);
 
 const openPreview = (evento) => {
   selectedEventForPreview.value = evento;
@@ -98,7 +96,7 @@ const filteredEventos = computed(() => {
 
 
 const eliminarEvento = (evento) => {
-  if (confirm(`¿Estás seguro de que deseas eliminar "${evento.titulo}"? Esta acción destruirá todos sus archivos.`)) {
+  if (confirmarEliminacion(evento.titulo)) {
     
     pendingDeletions.value.add(evento.id);
 
@@ -118,9 +116,7 @@ const eliminarEvento = (evento) => {
       undoToast.value.show = false;
       pendingDeletions.value.delete(evento.id); 
 
-      router.delete(route("eventos.destroy", evento.id), {
-        preserveScroll: true
-      });
+      enviarEliminacion(evento.id);
     }, 8000);
   }
 };
@@ -154,6 +150,7 @@ const deshacerEliminacion = () => {
             <div>
               <h2 class="text-3xl font-black text-white">Eventos Archivados</h2>
               <p class="text-slate-400 text-xs font-bold uppercase tracking-[0.3em]">Estado_ID: 5 (Historial)</p>
+              <Link v-if="puedeEliminar" :href="route('eventos.papelera')" class="mt-1 inline-block text-slate-400 text-xs font-bold underline underline-offset-4 hover:text-white" data-ver-eliminados>Ver eliminados</Link>
             </div>
           </div>
 
@@ -196,7 +193,8 @@ const deshacerEliminacion = () => {
               <div class="space-y-3 pt-4 border-t border-slate-50">
                 <div class="flex items-center gap-3 text-slate-500">
                     <Calendar class="w-4 h-4" />
-                    <span class="text-xs font-bold">{{ new Date(evento.fecha_hora_inicio).toLocaleDateString() }}</span>
+                    <span class="text-xs font-bold">{{ new Date(evento.fecha_hora_inicio).toLocaleDateString("es-CO") }}</span>
+                    <span v-if="haFinalizado(evento)" class="rounded-md bg-slate-800 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-white" data-finalizado>Finalizado</span>
                 </div>
                 <div class="flex items-center gap-3 text-slate-500">
                     <Users class="w-4 h-4" />
@@ -213,7 +211,10 @@ const deshacerEliminacion = () => {
                   <button @click="openModal(evento, 'edit')" class="w-10 h-10 flex items-center justify-center bg-white text-slate-400 rounded-xl hover:text-blue-600 transition-colors shadow-sm">
                     <Edit3 class="w-4 h-4" />
                   </button>
-                  <button @click="eliminarEvento(evento)" class="w-10 h-10 flex items-center justify-center bg-white text-slate-400 rounded-xl hover:text-red-600 transition-colors shadow-sm">
+                  <button v-if="evento.estado_id === ESTADO_ARCHIVADO" @click="recuperarEvento(evento)" title="Recuperar del archivo" aria-label="Recuperar del archivo" data-recuperar class="w-10 h-10 flex items-center justify-center bg-white text-slate-400 rounded-xl hover:text-emerald-600 transition-colors shadow-sm">
+                    <ArchiveRestore class="w-4 h-4" />
+                  </button>
+                  <button v-if="puedeEliminar" @click="eliminarEvento(evento)" title="Eliminar" aria-label="Eliminar evento" class="w-10 h-10 flex items-center justify-center bg-white text-slate-400 rounded-xl hover:text-red-600 transition-colors shadow-sm">
                     <Trash2 class="w-4 h-4" />
                   </button>
                 </div>

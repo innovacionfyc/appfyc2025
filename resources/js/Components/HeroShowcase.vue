@@ -416,117 +416,43 @@ const handleCardClick = (ev, index) => {
 
   <section
     v-else
-    class="relative isolate w-full min-h-dvh lg:h-dvh flex flex-col justify-end overflow-hidden bg-[#0b192c2f]"
+    class="relative isolate w-full min-h-dvh lg:h-dvh flex items-center overflow-hidden bg-[#0B192C]"
+    data-portada-sin-eventos
   >
-    <div class="absolute inset-0 z-0 overflow-hidden">
+    <div class="absolute inset-0 -z-10">
       <div
-        class="absolute inset-0 bg-cover bg-center animate-ken-burns opacity-40 grayscale-[10%]"
+        class="absolute inset-0 bg-cover bg-center opacity-30"
         style="background-image: url('/images/eventos/default-bg.webp')"
       ></div>
-
-      <div
-        class="absolute inset-0 z-10 bg-gradient-to-b 2xl:bg-gradient-to-t from-[#0B192C] via-[#0B192C]/80 to-[#0B192C]/40"
-      ></div>
+      <div class="absolute inset-0 bg-gradient-to-r from-[#0B192C] via-[#0B192C]/90 to-[#0B192C]/60"></div>
     </div>
 
-    <div
-      class="relative z-10 w-full h-full max-w-[1920px] mx-auto px-6 lg:px-12 pt-24 pb-10 lg:pb-10 flex flex-col lg:flex-row items-start lg:items-end justify-between lg:justify-end gap-8"
-    >
-      <aside
-        class="w-full lg:w-5/12 mb-4 lg:mb-12 flex flex-col items-start space-y-4 lg:space-y-6"
-      >
-        <div
-          class="flex items-center px-4 py-2.5 gap-2 rounded-full bg-white/5 border border-white/10 backdrop-blur-md animate-pulse"
-        >
-          <span class="h-2.5 w-2.5 rounded-full bg-slate-600"></span>
-          <span class="h-2 w-16 bg-slate-600 rounded"></span>
-        </div>
-
-        <h1
-          class="text-3xl sm:text-5xl lg:text-6xl font-black text-white/70 leading-[1.1] tracking-tight drop-shadow-lg"
-        >
-          Nuevas fechas <br />
-          en preparación
+    <div class="w-full max-w-7xl mx-auto px-6 lg:px-12 pt-28 pb-16 grid lg:grid-cols-[1.4fr_1fr] gap-10 items-center">
+      <div class="flex flex-col items-start gap-6">
+        <p class="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-[11px] font-black uppercase tracking-[0.2em] text-white">
+          Agenda académica F&amp;C
+        </p>
+        <h1 class="text-3xl sm:text-5xl lg:text-6xl font-black leading-[1.1] tracking-tight text-white">
+          Estamos preparando nuestra próxima agenda
         </h1>
-
-        <div class="space-y-4 border-l-4 border-white/20 pl-5 w-full max-w-md">
-          <div class="h-6 w-3/4 bg-white/10 rounded-md animate-pulse"></div>
-
-          <p
-            class="text-base lg:text-xl text-slate-400 font-medium leading-snug drop-shadow-md"
-          >
-            Nuestro equipo académico está estructurando las próximas jornadas. Mantente
-            atento para asegurar tu cupo.
-          </p>
-
-          <div class="flex flex-wrap gap-4 pt-2">
-            <div
-              class="h-8 w-32 bg-white/10 rounded-xl animate-pulse backdrop-blur-sm"
-            ></div>
-            <div
-              class="h-8 w-24 bg-white/10 rounded-xl animate-pulse backdrop-blur-sm"
-            ></div>
-          </div>
+        <p class="max-w-xl border-l-4 border-[#E96510] pl-5 text-base lg:text-xl font-medium leading-relaxed text-white/85">
+          En este momento no hay eventos programados. Muy pronto publicaremos las nuevas fechas. Mientras tanto,
+          conoce nuestras líneas de formación o escríbenos.
+        </p>
+        <div class="flex w-full flex-col sm:w-auto sm:flex-row gap-3">
+          <Link href="/oferta" class="rounded-2xl bg-[#E96510] px-6 py-3.5 text-center font-bold text-white transition hover:bg-[#cf580b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            Ver líneas de formación
+          </Link>
+          <Link href="/contacto" class="rounded-2xl border border-white/30 px-6 py-3.5 text-center font-bold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            Contactar a un asesor
+          </Link>
         </div>
+        <Link href="/podcast" class="text-sm font-semibold text-white/70 underline underline-offset-4 hover:text-white">
+          Escuchar Públicamente Hablando, nuestro podcast
+        </Link>
+      </div>
 
-        <div class="pt-4 w-full sm:w-auto opacity-70">
-          <BtnUniversal
-            label="Agenda en actualización"
-            icon="update"
-            icon-position="left"
-            size="lg"
-            class="w-full sm:w-auto justify-center pointer-events-none grayscale"
-            activeColor="#475569"
-          />
-        </div>
-      </aside>
-
-      <aside class="w-full lg:w-7/12 relative">
-        <div
-          class="flex gap-4 lg:gap-6 overflow-hidden py-6 lg:py-10 px-4 lg:px-0 -mx-6 lg:mx-0 opacity-80"
-        >
-          <div
-            class="relative flex-none rounded-[2rem] overflow-hidden bg-white/5 border border-white/20 w-[75vw] sm:w-[400px] lg:w-[360px] h-[350px] lg:h-[420px] z-20 shadow-2xl flex flex-col justify-end animate-pulse backdrop-blur-md"
-          >
-            <div
-              class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"
-            ></div>
-
-            <div class="absolute bottom-0 inset-x-0 p-6 z-20">
-              <div
-                class="p-4 rounded-2xl bg-white/10 border border-white/10 flex flex-col gap-3"
-              >
-                <div class="h-2 w-16 bg-slate-500 rounded"></div>
-                <div class="h-6 w-full bg-slate-600 rounded-md"></div>
-                <div class="h-6 w-2/3 bg-slate-600 rounded-md"></div>
-              </div>
-            </div>
-          </div>
-
-          <div
-            class="relative flex-none rounded-[2rem] overflow-hidden bg-white/5 border border-transparent w-[60vw] sm:w-[300px] lg:w-[300px] h-[300px] lg:h-[360px] z-0 opacity-40 flex flex-col justify-end mt-4 lg:mt-8 animate-pulse backdrop-blur-sm"
-          >
-            <div class="absolute bottom-0 inset-x-0 p-6 z-20">
-              <div class="p-4 rounded-2xl bg-white/5 flex flex-col gap-3">
-                <div class="h-2 w-12 bg-slate-600 rounded"></div>
-                <div class="h-4 w-full bg-slate-700/50 rounded-md"></div>
-                <div class="h-4 w-1/2 bg-slate-700/50 rounded-md"></div>
-              </div>
-            </div>
-          </div>
-
-          <div
-            class="hidden sm:flex relative flex-none rounded-[2rem] overflow-hidden bg-white/5 border border-transparent w-[300px] h-[300px] lg:h-[360px] z-0 opacity-20 flex-col justify-end mt-8 animate-pulse backdrop-blur-sm"
-          >
-            <div class="absolute bottom-0 inset-x-0 p-6 z-20">
-              <div class="p-4 rounded-2xl bg-white/5 flex flex-col gap-3">
-                <div class="h-2 w-12 bg-slate-600 rounded"></div>
-                <div class="h-4 w-3/4 bg-slate-700/50 rounded-md"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </aside>
+      <img src="/images/buho_fyc.png" alt="" class="hidden lg:block w-full max-w-sm justify-self-center drop-shadow-2xl" />
     </div>
   </section>
 </template>

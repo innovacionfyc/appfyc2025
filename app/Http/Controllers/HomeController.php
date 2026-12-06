@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Evento;
+use App\Support\Eventos\VigenciaEvento;
 use Inertia\Inertia;
 use Carbon\Carbon;
 
@@ -14,7 +15,7 @@ class HomeController extends Controller
    public function show()
 {
     $eventosDb = Evento::with(['estado', 'areaFormacion'])
-        ->where('estado_id', 1)
+        ->enPortada()
         ->orderBy('fecha_hora_inicio', 'asc')
         ->get();
 
@@ -62,8 +63,15 @@ class HomeController extends Controller
         ->where('slug', $slug)
         ->firstOrFail();
 
+        // La ficha se conserva aunque el evento haya terminado o esté archivado; solo se retira la inscripción.
+        $vigencia = VigenciaEvento::estadoPublico($evento);
+        if (! $vigencia['inscripcion_visible']) {
+            $evento->url_formulario_inscripcion = null;
+        }
+
         return Inertia::render('Home/Plantilla', [
-            'evento' => $evento
+            'evento' => $evento,
+            'vigencia' => $vigencia,
         ]);
     }
 }

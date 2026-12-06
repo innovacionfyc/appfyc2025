@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Support\Eventos\VigenciaEvento;
 use App\Traits\HasAuditFields;
 
 class Evento extends Model
@@ -22,6 +23,18 @@ class Evento extends Model
      * Tipos sin costo: se guardan sin tarifas ni oferta de valor y no exigen folleto.
      */
     public const TIPOS_SIN_COSTO = [self::PUBLICAMENTE_HABLANDO];
+
+    /** Ids de la tabla `estados` que usa el ciclo de vida de un evento. */
+    public const ESTADO_ACTIVO = 1;
+
+    public const ESTADO_ARCHIVADO = 5;
+
+    /** Activos que no han terminado, o que terminan hoy (hora de Colombia). */
+    public function scopeEnPortada($query)
+    {
+        return $query->where('estado_id', self::ESTADO_ACTIVO)
+            ->whereRaw('COALESCE(fecha_hora_fin, fecha_hora_inicio) >= ?', [VigenciaEvento::limitePortada()]);
+    }
 
     protected $fillable = [
         'organizador_id',

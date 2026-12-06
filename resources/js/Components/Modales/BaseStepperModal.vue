@@ -176,6 +176,7 @@ watch(
                   icon-position="right"
                   :activeColor="activeColor"
                   :disabled="!canContinue"
+                  :spin-on-disabled="isValid"
                   @click="nextStep"
                 />
                 
@@ -186,6 +187,7 @@ watch(
                   icon-position="right"
                   :activeColor="activeColor"
                   :disabled="loading || !canContinue"
+                  :spin-on-disabled="isValid"
                   :loading="loading"
                   :process="processLabel"
                   @click="emit('submit')"
