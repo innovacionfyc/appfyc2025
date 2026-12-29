@@ -896,7 +896,7 @@ const closeSpeakerModal = () => {
                                 formatPrice(item.value)
                               }}</span>
                             </div>
-                            <span class="text-[9px] text-slate-500 font-bold uppercase">IVA Incl.</span>
+                            <span class="text-[9px] text-slate-500 font-bold uppercase">Por persona · IVA Incl.</span>
                           </div>
                         </div>
                         <div
@@ -910,7 +910,7 @@ const closeSpeakerModal = () => {
                           <p
                             class="text-[10px] text-slate-500 font-black uppercase tracking-widest mt-1"
                           >
-                            Inversión Total • IVA Incl.
+                            Inversión Total • Por persona · IVA Incl.
                           </p>
                         </div>
                         <div v-else class="flex flex-col py-2">
@@ -1016,7 +1016,7 @@ const closeSpeakerModal = () => {
                               <span class="text-white text-lg font-black"
                                 >{{ formatPrice(item.value) }}
                               </span>
-                              <span class="text-[9px] text-white/70 font-light">IVA Incl.</span>
+                              <span class="text-[9px] text-white/70 font-light">Por persona · IVA Incl.</span>
                             </div>
                           </div>
                         </div>
@@ -1028,7 +1028,7 @@ const closeSpeakerModal = () => {
                           <p
                             class="text-[10px] text-white/70 font-black uppercase tracking-widest mt-1"
                           >
-                            Inversión Total • IVA Incl.
+                            Inversión Total • Por persona · IVA Incl.
                           </p>
                         </div>
                         <div v-else class="text-center py-1">
@@ -1131,7 +1131,7 @@ const closeSpeakerModal = () => {
                                 formatPrice(item.value)
                               }}</span>
                             </div>
-                            <span class="text-[9px] text-slate-400 font-bold uppercase">IVA Incl.</span>
+                            <span class="text-[9px] text-slate-400 font-bold uppercase">Por persona · IVA Incl.</span>
                           </div>
                         </div>
                         <div
@@ -1145,7 +1145,7 @@ const closeSpeakerModal = () => {
                           <p
                             class="text-[10px] text-slate-500 font-black uppercase tracking-widest mt-1"
                           >
-                            Inversión Total • IVA Incl.
+                            Inversión Total • Por persona · IVA Incl.
                           </p>
                         </div>
                         <div v-else class="flex flex-col py-2">
@@ -1276,7 +1276,7 @@ const closeSpeakerModal = () => {
                                 formatPrice(item.value)
                               }}</span>
                             </div>
-                            <span class="text-[9px] text-slate-400 font-bold uppercase">IVA Incl.</span>
+                            <span class="text-[9px] text-slate-400 font-bold uppercase">Por persona · IVA Incl.</span>
                           </div>
                         </div>
                         <div v-else-if="preciosVisibles.length === 1" class="flex flex-col py-2">
@@ -1294,7 +1294,7 @@ const closeSpeakerModal = () => {
                           <p
                             class="text-[10px] text-slate-400 font-black uppercase tracking-widest mt-1"
                           >
-                            Inversión Total • IVA Incl.
+                            Inversión Total • Por persona · IVA Incl.
                           </p>
                         </div>
                         <div v-else class="flex flex-col py-2">
