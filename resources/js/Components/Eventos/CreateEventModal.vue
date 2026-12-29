@@ -104,6 +104,7 @@ const form = useForm({
   precio_seminario_presencial: 0,
   precio_jornada_presencial: 0,
   precio_jornada_virtual: 0,
+  precio_jornada_streaming: 0,
   precio_seminario_streaming: 0,
   precio_modulo: 0,
   precio_modulo_virtual: 0,
@@ -154,14 +155,24 @@ const camposPrecioActivos = computed(() => {
     'CNG_DUPLA': ['precio_cng', 'precio_cng_virtual'],
     'MOD_DUPLA': ['precio_modulo', 'precio_modulo_virtual'],
     'SEM_DUPLA': ['precio_seminario_presencial', 'precio_seminario_streaming'],
-    'JOR_DUPLA': ['precio_jornada_presencial', 'precio_jornada_virtual']
+    'JOR_DUPLA': ['precio_jornada_presencial', 'precio_jornada_virtual'],
+
+    // Jornada de actualización: cuatro formas de asistir, cada una con su importe. La virtual completa y
+    // la de streaming pueden valer lo mismo y aun así son productos distintos (los módulos en días
+    // sucesivos frente a la transmisión en vivo del día presencial), por eso tienen campos separados.
+    'JOR_ACTUALIZACION': [
+      'precio_modulo_virtual',
+      'precio_jornada_virtual',
+      'precio_jornada_streaming',
+      'precio_jornada_presencial'
+    ]
   };
 
   return mapa[form.tipo_evento] || [];
 });
 
 // Duplas con asistencia presencial y otra remota (streaming o virtual): modalidad Híbrido y sede presencial.
-const DUPLAS_HIBRIDAS = ['SEM_DUPLA', 'JOR_DUPLA'];
+const DUPLAS_HIBRIDAS = ['SEM_DUPLA', 'JOR_DUPLA', 'JOR_ACTUALIZACION'];
 const esDuplaHibrida = computed(() => DUPLAS_HIBRIDAS.includes(form.tipo_evento));
 
 watch(
@@ -303,6 +314,7 @@ const clearForm = () => {
   form.precio_seminario_presencial = 0;
   form.precio_jornada_presencial = 0;
   form.precio_jornada_virtual = 0;
+  form.precio_jornada_streaming = 0;
   form.precio_seminario_streaming = 0;
   form.precio_modulo = 0;
   form.precio_modulo_virtual = 0;
@@ -374,6 +386,7 @@ watch(
         form.precio_seminario_presencial = evento.precio_seminario_presencial || 0;
         form.precio_jornada_presencial = evento.precio_jornada_presencial || 0;
         form.precio_jornada_virtual = evento.precio_jornada_virtual || 0;
+        form.precio_jornada_streaming = evento.precio_jornada_streaming || 0;
         form.precio_seminario_streaming = evento.precio_seminario_streaming || 0;
         form.precio_modulo = evento.precio_modulo || 0;
         form.precio_modulo_virtual = evento.precio_modulo_virtual || 0;
@@ -454,6 +467,7 @@ const submit = () => {
         "precio_seminario_presencial",
         "precio_jornada_presencial",
         "precio_jornada_virtual",
+        "precio_jornada_streaming",
         "precio_seminario_streaming",
         "precio_modulo",
         "precio_modulo_virtual",
@@ -659,6 +673,7 @@ const toggleSubtemas = (modulo) => {
       'DIPLOMADO_HIBRIDO', 'CI_CNG', 'JOR_MOD', 'CUR_CNG_MOD_DUPLA', 'CUR_DUPLA',
       'CNG_DUPLA', 'MOD_DUPLA', 'SEM_DUPLA',
       { value: 'JOR_DUPLA', label: 'JOR_DUPLA · Jornada presencial y virtual' },
+      { value: 'JOR_ACTUALIZACION', label: 'JOR_ACTUALIZACION · Jornada de actualización (módulos, virtual, streaming y presencial)' },
       { value: 'PUB_HABLANDO', label: 'PUB_HABLANDO · Públicamente Hablando (sin costo)' }
     ]"
     icon="category"
@@ -694,6 +709,14 @@ const toggleSubtemas = (modulo) => {
         v-if="camposPrecioActivos.includes('precio_jornada_virtual')"
         label="Precio jornada (virtual)" type="number" v-model="form.precio_jornada_virtual"
         icon="payments" :error="form.errors.precio_jornada_virtual" required
+      />
+
+      <!-- La transmisión en vivo de la jornada presencial. No lleva «required»: un evento puede
+           no venderla, y entonces se deja en 0 y la página pública no la publica. -->
+      <FormInput
+        v-if="camposPrecioActivos.includes('precio_jornada_streaming')"
+        label="Precio jornada (streaming)" type="number" v-model="form.precio_jornada_streaming"
+        icon="payments" :error="form.errors.precio_jornada_streaming"
       />
 
       <FormInput

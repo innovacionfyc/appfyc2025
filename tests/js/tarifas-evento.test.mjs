@@ -17,6 +17,7 @@ const prueba = (nombre, fn) => {
 const sinPrecios = {
   precio_jornada: "0.00", precio_jornada_presencial: "0.00", precio_jornada_virtual: "0.00",
   precio_seminario: "0.00", precio_seminario_presencial: "0.00", precio_seminario_streaming: "0.00",
+  precio_jornada_streaming: "0.00",
   precio_modulo: "0.00", precio_modulo_virtual: "0.00", precio_cng: "0.00", precio_cng_virtual: "0.00",
   precio_curso_intensivo_hibrido: "0.00", precio_curso_intensivo_virtual: "0.00",
   precio_diplomado_hibrido: "0.00", precio_diplomado_virtual: "0.00",
@@ -110,6 +111,77 @@ prueba("Un tipo de tarifa única distinto de MODULO no muestra etiqueta (sin cam
 prueba("Sin evento no falla", () => {
   assert.deepEqual(tarifasVisibles(null), []);
   assert.equal(etiquetaTarifaUnica(undefined), null);
+});
+
+// --- Jornadas de actualización: las cuatro opciones comerciales de enero de 2027 ---
+
+const JORNADA_COMPLETA = {
+  precio_modulo_virtual: "490000.00",
+  precio_jornada_virtual: "1350000.00",
+  precio_jornada_streaming: "1350000.00",
+  precio_jornada_presencial: "1590000.00",
+};
+
+prueba("JOR_ACTUALIZACION publica las cuatro opciones, con sus nombres y en su orden comercial", () => {
+  const e = evento("JOR_ACTUALIZACION", JORNADA_COMPLETA, "Híbrido");
+  assert.deepEqual(tarifasVisibles(e), [
+    { label: "Jornada virtual por módulos", value: 490000 },
+    { label: "Jornada virtual completa", value: 1350000 },
+    { label: "Jornada completa por streaming", value: 1350000 },
+    { label: "Jornada completa presencial", value: 1590000 },
+  ]);
+});
+
+prueba("JOR_ACTUALIZACION distingue virtual completa y streaming aunque cuesten lo mismo", () => {
+  const e = evento("JOR_ACTUALIZACION", JORNADA_COMPLETA, "Híbrido");
+  const mismoPrecio = tarifasVisibles(e).filter((t) => t.value === 1350000);
+  assert.equal(mismoPrecio.length, 2, "las dos opciones de 1.350.000 deben publicarse por separado");
+  assert.notEqual(mismoPrecio[0].label, mismoPrecio[1].label, "y con nombres distintos");
+});
+
+prueba("JOR_ACTUALIZACION no publica un importe que quedó de otra configuración del evento", () => {
+  // El caso real: el evento se creó como seminario, se le puso precio, y después se cambió de tipo.
+  // El importe viejo sigue guardado; publicarlo sería cobrar algo que nadie puso ahí hoy.
+  const e = evento("JOR_ACTUALIZACION", { ...JORNADA_COMPLETA, precio_seminario: "777000.00", precio_jornada: "888000.00" }, "Híbrido");
+  const etiquetas = tarifasVisibles(e).map((t) => t.label);
+  assert.equal(tarifasVisibles(e).length, 4);
+  assert.ok(!etiquetas.some((l) => /Seminario|Jornada Completa$/.test(l)), "no debe colarse ninguna tarifa de la lista general");
+});
+
+prueba("JOR_ACTUALIZACION oculta la opción que no se vende en ese evento", () => {
+  const e = evento("JOR_ACTUALIZACION", { ...JORNADA_COMPLETA, precio_jornada_streaming: "0.00" }, "Híbrido");
+  assert.deepEqual(tarifasVisibles(e).map((t) => t.label), [
+    "Jornada virtual por módulos",
+    "Jornada virtual completa",
+    "Jornada completa presencial",
+  ]);
+});
+
+prueba("los tipos de siempre conservan sus tarifas y sus nombres", () => {
+  // Resguardo de los eventos históricos: lo añadido no debe cambiar lo que ya se publicaba.
+  const dupla = evento("JOR_DUPLA", { precio_jornada_presencial: "1590000.00", precio_jornada_virtual: "1350000.00" }, "Híbrido");
+  assert.deepEqual(tarifasVisibles(dupla), [
+    { label: "Jornada Presencial", value: 1590000 },
+    { label: "Jornada Virtual", value: 1350000 },
+  ]);
+
+  const sem = evento("SEM_DUPLA", { precio_seminario_presencial: "700000.00", precio_seminario_streaming: "500000.00" }, "Híbrido");
+  assert.deepEqual(tarifasVisibles(sem), [
+    { label: "Seminario Presencial", value: 700000 },
+    { label: "Seminario Streaming", value: 500000 },
+  ]);
+});
+
+prueba("un evento histórico con un precio sobrante lo sigue publicando igual que antes", () => {
+  // Lo que se cierra con TARIFAS_POR_TIPO es un agujero, pero cerrarlo para TODOS los tipos sería una
+  // regresión: un evento ya publicado cuyo precio bueno viva en un campo que no corresponde a su tipo
+  // dejaría de mostrar precio, y nadie se enteraría hasta que un cliente preguntara cuánto vale.
+  // Por eso la lista propia solo aplica al tipo nuevo; los demás siguen con la lista global.
+  const viejo = evento("JOR_MOD", { precio_jornada_virtual: "1350000.00", precio_seminario_presencial: "700000.00" }, "Híbrido");
+  assert.deepEqual(tarifasVisibles(viejo), [
+    { label: "Jornada Virtual", value: 1350000 },
+    { label: "Seminario Presencial", value: 700000 },
+  ]);
 });
 
 console.log(`✓ ${n} pruebas de tarifas de eventos`);
