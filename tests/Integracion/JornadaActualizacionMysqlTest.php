@@ -154,6 +154,60 @@ class JornadaActualizacionMysqlTest extends TestCase
         }
     }
 
+    public function test_la_ampliacion_es_aditiva_y_no_quita_ninguna_columna(): void
+    {
+        // De esta propiedad depende que el orden de despliegue correcto siga siéndolo: la migración puede
+        // correr con el código viejo todavía en línea porque solo añade. Si alguien la cambia y empieza a
+        // quitar o vaciar, el orden deja de ser seguro y conviene enterarse aquí y no en el servidor.
+        $tabla = $this->crearTablaEventos();
+        $antes = $this->columnas($tabla);
+
+        $this->migracion($tabla)->up();
+
+        $despues = $this->columnas($tabla);
+
+        foreach ($antes as $columna => $tipo) {
+            $this->assertArrayHasKey($columna, $despues, "la columna {$columna} no puede desaparecer");
+            $this->assertSame($tipo, $despues[$columna], "el tipo de {$columna} no puede cambiar, salvo el enum que se amplía");
+        }
+
+        $this->assertSame(
+            ['precio_jornada_streaming'],
+            array_values(array_diff(array_keys($despues), array_keys($antes))),
+            'la migración solo debe añadir esa columna'
+        );
+    }
+
+    public function test_el_codigo_de_la_migracion_no_contiene_sentencias_destructivas(): void
+    {
+        // Resguardo para el futuro: lo de arriba comprueba esta migración tal como está hoy; esto avisa si
+        // mañana alguien le añade algo que borre, aunque las demás pruebas siguieran en verde.
+        $codigo = file_get_contents(
+            database_path('migrations/2026_12_29_100000_add_jor_actualizacion_to_eventos_table.php')
+        );
+
+        $arriba = substr($codigo, strpos($codigo, 'public function up('), strpos($codigo, 'public function down(') - strpos($codigo, 'public function up('));
+
+        foreach (['DROP TABLE', 'TRUNCATE', 'DELETE FROM', 'dropColumn', 'dropIfExists'] as $peligrosa) {
+            $this->assertStringNotContainsStringIgnoringCase(
+                $peligrosa,
+                $arriba,
+                "up() no puede contener {$peligrosa}: dejaría de ser aditiva y de poder correr antes que el código"
+            );
+        }
+    }
+
+    private function columnas(string $tabla): array
+    {
+        $columnas = [];
+
+        foreach (DB::select("SHOW COLUMNS FROM `{$tabla}`") as $fila) {
+            $columnas[$fila->Field] = $fila->Field === 'tipo_evento' ? 'enum' : $fila->Type;
+        }
+
+        return $columnas;
+    }
+
     private function crearTablaEventos(): string
     {
         $tabla = 'tmp_prueba_jornadas_'.Str::lower(Str::random(8));
