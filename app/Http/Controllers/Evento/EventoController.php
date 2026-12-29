@@ -53,6 +53,16 @@ class EventoController extends Controller
                 'precio_jornada_virtual' => 'de la jornada (virtual)',
             ],
         ],
+        // La jornada de actualización se asiste de cuatro maneras, pero solo dos existen siempre: la
+        // presencial y la virtual completa. El streaming y el módulo suelto se ofrecen cuando el evento
+        // los venda, así que no se exigen aquí; si quedan en 0, la página pública no los publica.
+        'JOR_ACTUALIZACION' => [
+            'modalidad' => 'La jornada de actualización (presencial, streaming y virtual) debe tener modalidad Híbrido.',
+            'precios' => [
+                'precio_jornada_presencial' => 'de la jornada (presencial)',
+                'precio_jornada_virtual' => 'de la jornada (virtual completa)',
+            ],
+        ],
     ];
 
     /**

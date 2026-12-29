@@ -59,6 +59,7 @@ class Evento extends Model
         'precio_jornada',
         'precio_jornada_presencial',
         'precio_jornada_virtual',
+        'precio_jornada_streaming',
         'precio_seminario',
         'precio_seminario_presencial',
         'precio_seminario_streaming',

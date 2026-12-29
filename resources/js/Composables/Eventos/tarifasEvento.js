@@ -18,6 +18,23 @@ const TARIFAS = [
   { label: "Diplomado Virtual", campo: "precio_diplomado_virtual" },
 ];
 
+// Tipos con presentación comercial propia: en vez de la lista general se publican estas tarifas, en este
+// orden y con estos nombres. Sirve para los productos que no se describen bien con la etiqueta genérica de
+// su campo, y tiene un efecto buscado: al no recorrer la lista general, un importe que haya quedado de una
+// configuración anterior del evento no se publica por accidente.
+//
+// Las jornadas de actualización se venden en cuatro opciones. Dos pueden costar lo mismo y aun así son
+// productos distintos: la jornada virtual completa son sus módulos en días sucesivos; la de streaming es la
+// transmisión en vivo de la presencial. Por eso cada una tiene su propio campo y su propio nombre.
+const TARIFAS_POR_TIPO = {
+  JOR_ACTUALIZACION: [
+    { label: "Jornada virtual por módulos", campo: "precio_modulo_virtual" },
+    { label: "Jornada virtual completa", campo: "precio_jornada_virtual" },
+    { label: "Jornada completa por streaming", campo: "precio_jornada_streaming" },
+    { label: "Jornada completa presencial", campo: "precio_jornada_presencial" },
+  ],
+};
+
 // Tipos de tarifa única: solo se muestra su tarifa, con su propia etiqueta y sin indicar la
 // modalidad, que se configura aparte. El importe es el guardado en cada evento.
 const TARIFA_UNICA = {
@@ -38,7 +55,8 @@ const etiqueta = (evento, { label, campo }) =>
 
 export function tarifasVisibles(evento) {
   const unica = TARIFA_UNICA[evento?.tipo_evento];
-  const tarifas = unica ? [unica] : TARIFAS;
+  const propias = TARIFAS_POR_TIPO[evento?.tipo_evento];
+  const tarifas = unica ? [unica] : (propias ?? TARIFAS);
 
   return tarifas
     .map((tarifa) => ({ label: etiqueta(evento, tarifa), value: importe(evento, tarifa.campo) }))

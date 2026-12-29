@@ -315,6 +315,14 @@ const layoutConfig = computed(() => {
 const preciosVisibles = computed(() => tarifasVisibles(evento));
 const etiquetaPrecioUnico = computed(() => etiquetaTarifaUnica(evento));
 
+// Texto promocional del evento (p. ej. el ahorro de la jornada completa frente a los módulos sueltos).
+// Se escribe en el panel y hasta ahora se guardaba sin llegar a publicarse nunca.
+const textoOferta = computed(() => {
+  const texto = (evento?.oferta_valor ?? "").toString().trim();
+
+  return evento?.tiene_oferta_valor && texto !== "" ? texto : null;
+});
+
 // Públicamente Hablando: encuentro sin costo con invitados; su banner es un arte con texto y se muestra completo.
 const esPublicamenteHablando = evento?.tipo_evento === PUBLICAMENTE_HABLANDO;
 const sinCosto = esSinCosto(evento?.tipo_evento);
@@ -866,6 +874,13 @@ const closeSpeakerModal = () => {
 
                       <!-- PRECIOS UNIFORMES EN COLUMNA -->
                       <div class="py-2 border-y border-slate-800 my-1">
+                        <p
+                          v-if="textoOferta"
+                          class="flex items-start gap-1.5 mb-2.5 px-3 py-2 rounded-xl bg-amber-400/95 text-amber-950 text-[11px] font-bold leading-snug"
+                        >
+                          <span aria-hidden="true">★</span>
+                          <span>{{ textoOferta }}</span>
+                        </p>
                         <div v-if="preciosVisibles.length > 1" class="flex flex-col gap-2.5 max-h-[150px] overflow-y-auto custom-scroll pr-1">
                           <div
                             v-for="(item, idx) in preciosVisibles"
@@ -980,6 +995,13 @@ const closeSpeakerModal = () => {
                       <div
                         class="bg-black/10 backdrop-blur-md rounded-2xl p-4 border border-white/20 my-1"
                       >
+                        <p
+                          v-if="textoOferta"
+                          class="flex items-start gap-1.5 mb-2.5 px-3 py-2 rounded-xl bg-amber-400/95 text-amber-950 text-[11px] font-bold leading-snug"
+                        >
+                          <span aria-hidden="true">★</span>
+                          <span>{{ textoOferta }}</span>
+                        </p>
                         <div v-if="preciosVisibles.length > 1" class="flex flex-col gap-2.5 max-h-[150px] overflow-y-auto custom-scroll pr-1">
                           <div
                             v-for="(item, idx) in preciosVisibles"
@@ -1087,6 +1109,13 @@ const closeSpeakerModal = () => {
   <div v-if="preciosVisibles.length > 2" class="absolute top-3 right-2 bg-slate-800 text-slate-300 text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider shadow-sm border border-slate-700 animate-pulse pointer-events-none z-10">
     ↓ Desliza para ver más
   </div>
+                        <p
+                          v-if="textoOferta"
+                          class="flex items-start gap-1.5 mb-2.5 px-3 py-2 rounded-xl bg-amber-400/95 text-amber-950 text-[11px] font-bold leading-snug"
+                        >
+                          <span aria-hidden="true">★</span>
+                          <span>{{ textoOferta }}</span>
+                        </p>
                         <div v-if="preciosVisibles.length > 1" class="flex flex-col gap-2.5 max-h-[150px] overflow-y-auto custom-scroll pr-1">
                           <div
                             v-for="(item, idx) in preciosVisibles"
@@ -1215,6 +1244,13 @@ const closeSpeakerModal = () => {
                           }50`,
                         }"
                       >
+                        <p
+                          v-if="textoOferta"
+                          class="flex items-start gap-1.5 mb-2.5 px-3 py-2 rounded-xl bg-amber-400/95 text-amber-950 text-[11px] font-bold leading-snug"
+                        >
+                          <span aria-hidden="true">★</span>
+                          <span>{{ textoOferta }}</span>
+                        </p>
                         <div v-if="preciosVisibles.length > 1" class="flex flex-col gap-2.5 max-h-[150px] overflow-y-auto custom-scroll pr-1">
                           <div
                             v-for="(item, idx) in preciosVisibles"
