@@ -54,7 +54,19 @@ class HomeController extends Controller
     {
         $evento = Evento::with([
             'areaFormacion',
-            'conferencistas',
+            // Solo los campos que la ficha pública pinta. El perfil del conferencista guarda además su
+            // teléfono, su correo y la dirección de su hoja de vida, que no se muestran en ningún sitio
+            // de la página y que, cargando la relación entera, viajaban igualmente hasta el navegador de
+            // cualquier visitante. El panel sigue viéndolos: los consulta por su propio camino.
+            'conferencistas' => fn ($consulta) => $consulta->select([
+                'perfil_conferencistas.id',
+                'primer_nombre',
+                'segundo_nombre',
+                'primer_apellido',
+                'segundo_apellido',
+                'foto',
+                'biografia',
+            ]),
             'contenidoTematico',
             'formularioBase',
             'organizador',
