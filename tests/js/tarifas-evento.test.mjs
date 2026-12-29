@@ -172,4 +172,16 @@ prueba("los tipos de siempre conservan sus tarifas y sus nombres", () => {
   ]);
 });
 
+prueba("un evento histórico con un precio sobrante lo sigue publicando igual que antes", () => {
+  // Lo que se cierra con TARIFAS_POR_TIPO es un agujero, pero cerrarlo para TODOS los tipos sería una
+  // regresión: un evento ya publicado cuyo precio bueno viva en un campo que no corresponde a su tipo
+  // dejaría de mostrar precio, y nadie se enteraría hasta que un cliente preguntara cuánto vale.
+  // Por eso la lista propia solo aplica al tipo nuevo; los demás siguen con la lista global.
+  const viejo = evento("JOR_MOD", { precio_jornada_virtual: "1350000.00", precio_seminario_presencial: "700000.00" }, "Híbrido");
+  assert.deepEqual(tarifasVisibles(viejo), [
+    { label: "Jornada Virtual", value: 1350000 },
+    { label: "Seminario Presencial", value: 700000 },
+  ]);
+});
+
 console.log(`✓ ${n} pruebas de tarifas de eventos`);
