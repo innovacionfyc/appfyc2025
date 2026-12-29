@@ -69,8 +69,10 @@ class HomeController extends Controller
             ]),
             'contenidoTematico',
             'formularioBase',
-            'organizador',
-            'organizador.perfilOrganizador'
+            // El organizador NO se carga: la ficha pública no pinta ni un campo suyo, y su perfil guarda
+            // el teléfono corporativo, el correo principal y el número de documento, que viajaban hasta el
+            // navegador de cualquier visitante por el solo hecho de venir en la relación. Un número de
+            // documento identifica a una persona: no es un dato de contacto, y no tiene nada que hacer aquí.
         ])
         ->where('slug', $slug)
         ->firstOrFail();

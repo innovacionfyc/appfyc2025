@@ -10,10 +10,16 @@ use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
- * La ficha pública de un evento no puede llevar datos personales del conferencista que no se muestran.
+ * La ficha pública de un evento no puede llevar datos personales que no se muestran.
  *
- * El perfil guarda teléfono, correo y la dirección de la hoja de vida; la ficha solo pinta foto, nombre y
- * biografía. Cargando la relación entera los tres viajaban hasta el navegador de cualquier visitante.
+ * Son dos casos, encontrados con un día de diferencia y de la misma raíz: cargar una relación entera.
+ *
+ * El perfil del conferencista guarda teléfono, correo y la dirección de la hoja de vida; la ficha solo
+ * pinta foto, nombre y biografía. Los tres viajaban hasta el navegador de cualquier visitante.
+ *
+ * El organizador era peor: la ficha no pinta NI UN campo suyo, y aun así viajaban su teléfono
+ * corporativo, su correo principal y su número de documento. Un número de documento no es un dato de
+ * contacto: identifica a una persona. Se encontró en producción, ya desplegada la corrección anterior.
  *
  * Esta prueba mira lo que el controlador entrega de verdad, así que **se pone roja si alguien vuelve a
  * cargar la relación sin acotar los campos**, aunque la página siga sin pintarlos. Comprobar solo que hoy
@@ -41,6 +47,9 @@ class FichaPublicaConferencistasMysqlTest extends TestCase
 
     /** Lo que la ficha sí usa, y por tanto debe seguir llegando. */
     private const DEBEN_VIAJAR = ['primer_nombre', 'foto', 'biografia'];
+
+    /** Relaciones que la ficha pública no pinta y que, cargadas, arrastran datos personales. */
+    private const RELACIONES_QUE_NO_DEBEN_VIAJAR = ['organizador'];
 
     protected function setUp(): void
     {
@@ -87,7 +96,8 @@ class FichaPublicaConferencistasMysqlTest extends TestCase
     {
         $evento = $this->eventoConConferencista();
 
-        $conferencista = $this->conferencistaDeLaFicha($evento->slug);
+        $ficha = $this->fichaPublica($evento->slug);
+        $conferencista = $this->primerConferencista($ficha);
 
         // Lo que no se pinta en ninguna parte no tiene por qué llegar al navegador del visitante.
         foreach (self::NO_DEBEN_VIAJAR as $campo) {
@@ -105,16 +115,32 @@ class FichaPublicaConferencistasMysqlTest extends TestCase
 
         $this->assertSame('Nombre', $conferencista['primer_nombre']);
         $this->assertSame('Biografía de ejemplo.', $conferencista['biografia']);
+
+        // El organizador no se pinta en ningún sitio de la ficha, así que no tiene por qué cargarse. Se
+        // comprueba la relación entera y no campo a campo: si mañana su perfil guarda un dato personal
+        // nuevo, esta prueba lo frena igual, sin que nadie se acuerde de añadirlo a una lista.
+        foreach (self::RELACIONES_QUE_NO_DEBEN_VIAJAR as $relacion) {
+            $this->assertArrayNotHasKey(
+                $relacion,
+                $ficha,
+                "la ficha no pinta «{$relacion}»: cargarlo arrastra datos personales hasta el visitante"
+            );
+        }
     }
 
-    /** Pide la ficha pública y devuelve el primer conferencista tal como llega a la vista. */
-    private function conferencistaDeLaFicha(string $slug): array
+    /** Pide la ficha pública y devuelve el evento tal como llega a la vista. */
+    private function fichaPublica(string $slug): array
     {
         $respuesta = $this->get('/evento/'.$slug);
         $respuesta->assertOk();
 
-        $evento = $respuesta->viewData('page')['props']['evento'];
-        $conferencistas = $evento['conferencistas'] ?? [];
+        return (array) $respuesta->viewData('page')['props']['evento'];
+    }
+
+    /** El primer conferencista de la ficha, comprobando antes que la ficha trae alguno. */
+    private function primerConferencista(array $ficha): array
+    {
+        $conferencistas = $ficha['conferencistas'] ?? [];
 
         $this->assertNotEmpty($conferencistas, 'la ficha debe traer el conferencista, o la prueba no estaría mirando nada');
 
