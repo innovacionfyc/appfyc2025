@@ -9,6 +9,7 @@ import SiteFooter from "@/Components/SiteFooter.vue";
 import RevealSection from "@/Components/RevealSection.vue";
 import GuestLayout from "@/Layouts/GuestLayout.vue";
 import Creditos from "@/Components/Creditos.vue";
+import VideoCierreModal from "@/Components/VideoCierreModal.vue";
 
 const props = defineProps({
   eventosHero: {
@@ -20,6 +21,8 @@ const props = defineProps({
 
 <template>
   <Head title="Bienvenido a F&C Consultores" />
+
+  <VideoCierreModal />
 
   <GuestLayout>
     <div
