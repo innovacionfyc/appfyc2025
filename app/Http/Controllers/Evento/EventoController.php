@@ -75,7 +75,7 @@ class EventoController extends Controller
     ];
 
     private const CAMPOS_PRECIO = [
-        'precio_jornada', 'precio_jornada_presencial', 'precio_jornada_virtual',
+        'precio_jornada', 'precio_jornada_presencial', 'precio_jornada_virtual', 'precio_jornada_streaming',
         'precio_seminario', 'precio_seminario_presencial', 'precio_seminario_streaming',
         'precio_modulo', 'precio_modulo_virtual', 'precio_cng', 'precio_cng_virtual',
         'precio_curso_intensivo_hibrido', 'precio_curso_intensivo_virtual',
@@ -414,6 +414,9 @@ class EventoController extends Controller
                 'precio_curso_intensivo_virtual' => 'nullable|numeric|min:0',
                 'precio_diplomado_hibrido' => 'nullable|numeric|min:0',
                 'precio_diplomado_virtual' => 'nullable|numeric|min:0',
+                // El streaming de la jornada de actualizacion no se exige, pero tiene que poder guardarse:
+                // sin esta regla el panel lo escribe, nadie avisa y el importe se pierde al guardar.
+                'precio_jornada_streaming' => 'nullable|numeric|min:0',
                 ...$this->reglasDuplasHibridas($request),
                 ...$this->reglasTarifaUnica($request),
 
@@ -572,6 +575,9 @@ class EventoController extends Controller
                 'precio_curso_intensivo_virtual' => 'nullable|numeric|min:0',
                 'precio_diplomado_hibrido' => 'nullable|numeric|min:0',
                 'precio_diplomado_virtual' => 'nullable|numeric|min:0',
+                // El streaming de la jornada de actualizacion no se exige, pero tiene que poder guardarse:
+                // sin esta regla el panel lo escribe, nadie avisa y el importe se pierde al guardar.
+                'precio_jornada_streaming' => 'nullable|numeric|min:0',
                 ...$this->reglasDuplasHibridas($request),
                 ...$this->reglasTarifaUnica($request),
 
@@ -718,6 +724,7 @@ class EventoController extends Controller
                     'precio_seminario_streaming' => $validated['precio_seminario_streaming'] ?? 0,
                     'precio_jornada_presencial' => $validated['precio_jornada_presencial'] ?? 0,
                     'precio_jornada_virtual' => $validated['precio_jornada_virtual'] ?? 0,
+                    'precio_jornada_streaming' => $validated['precio_jornada_streaming'] ?? 0,
 
                     'tiene_oferta_valor' => $validated['tiene_oferta_valor'],
                     'oferta_valor' => $validated['tiene_oferta_valor'] ? $validated['oferta_valor'] : null,
