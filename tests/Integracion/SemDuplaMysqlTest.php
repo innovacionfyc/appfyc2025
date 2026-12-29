@@ -637,6 +637,34 @@ class SemDuplaMysqlTest extends TestCase
         $this->assertSame($movil, $evento->imagen_movil, 'al editar sin subir otro, conserva el banner para celular');
     }
 
+    /**
+     * Las cuatro tarifas de la jornada de actualización tienen que llegar a la base. Comprobar
+     * solo las dos obligatorias dejaría pasar una tarifa que el controlador ignora: el panel la
+     * escribe, el formulario la acepta sin avisar y el importe se pierde al guardar.
+     */
+    public function test_la_jornada_de_actualizacion_guarda_sus_cuatro_tarifas(): void
+    {
+        $this->iniciarTransaccionHttp();
+
+        $evento = $this->crearEventoPorHttp("JOR_ACTUALIZACION", [
+            "fecha_hora_inicio" => "2027-01-21 08:00:00",
+            "fecha_hora_fin" => "2027-01-29 17:00:00",
+            "modalidad" => "Híbrido",
+            "ubicacion" => "Bogotá D.C.",
+            "precio_jornada_presencial" => 1590000,
+            "precio_jornada_virtual" => 1350000,
+            "precio_jornada_streaming" => 1350000,
+            "precio_modulo_virtual" => 490000,
+        ]);
+
+        $fila = DB::table("eventos")->find($evento->id);
+
+        $this->assertSame("1590000.00", $fila->precio_jornada_presencial, "la tarifa presencial");
+        $this->assertSame("1350000.00", $fila->precio_jornada_virtual, "la tarifa virtual completa");
+        $this->assertSame("1350000.00", $fila->precio_jornada_streaming, "la tarifa por streaming, que el panel ofrece y hay que poder cobrar");
+        $this->assertSame("490000.00", $fila->precio_modulo_virtual, "la tarifa del módulo suelto");
+    }
+
     public function test_los_tipos_de_pago_siguen_exigiendo_folleto(): void
     {
         $this->iniciarTransaccionHttp();
