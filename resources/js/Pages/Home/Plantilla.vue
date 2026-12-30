@@ -767,7 +767,7 @@ const closeSpeakerModal = () => {
                 <div
                   :class="[
                     'flex-1 overflow-y-auto custom-scroll pr-1 mt-1 max-h-[400px] will-change-transform',
-                    evento.conferencistas.length > 1 ? 'min-h-[350px]' : '',
+                    evento.conferencistas.length > 1 ? 'min-h-[350px]' : 'min-h-[150px]',
                   ]"
                 >
                   <div :class="[layoutConfig.expertosGrid, 'gap-3']">
