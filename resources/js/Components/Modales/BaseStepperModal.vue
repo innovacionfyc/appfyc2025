@@ -100,7 +100,7 @@ watch(
                   <h2 class="text-2xl font-black text-slate-900 tracking-tight">
                     {{ title }}
                   </h2>
-                  <p class="text-slate-500 text-sm">
+                  <p v-if="totalSteps > 1" class="text-slate-500 text-sm">
                     Paso {{ currentStep }} de {{ totalSteps }}
                   </p>
                 </div>
